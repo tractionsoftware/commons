@@ -156,15 +156,15 @@ public interface PutProperty extends PropertyCollection, BiConsumer<String,Strin
      * Adds all property name-value pairs from the given {@link GetProperty} into this PutProperty.
      *
      * <p>
-     * This default implementation defers to {@link #putProperties(GetProperty, Collection)}, passing null for the
-     * exceptions. It gracefully handles a null argument.
+     * This default implementation defers to {@link #putAllPropertiesExcept(GetProperty, Collection)}, passing null for
+     * the exceptions. It gracefully handles a null argument.
      *
      * @param source
      *     the {@link GetProperty} whose name-value pairs should be added to this PutProperty.
      */
     @Beta
     public default void putAllProperties(GetProperty source) {
-        putProperties(source, null);
+        putAllPropertiesExcept(source, null);
     }
 
     /**
@@ -182,8 +182,7 @@ public interface PutProperty extends PropertyCollection, BiConsumer<String,Strin
      *     any property names for which the name-value pairs from the given {@link GetProperty} should be omitted from
      *     this operation.
      */
-    @Beta
-    public default void putProperties(GetProperty source, Collection<?> exceptions) {
+    public default void putAllPropertiesExcept(GetProperty source, Collection<?> exceptions) {
 
         if (source == null) {
             return;
@@ -201,14 +200,14 @@ public interface PutProperty extends PropertyCollection, BiConsumer<String,Strin
      * Copies all the name-value pairs from the given {@link Map} to this PutProperty.
      *
      * <p>
-     * This default implementation defers to {@link #copyFrom(Map, Collection)}, passing null for the exceptions.
+     * This default implementation defers to {@link #copyFromExcept(Map, Collection)}, passing null for the exceptions.
      *
      * @param source
      *     the Map containing the name-value pairs to be added.
      */
     @Beta
     public default void copyFrom(Map<? super String,? super String> source) {
-        copyFrom(source, null);
+        copyFromExcept(source, null);
     }
 
     /**
@@ -216,9 +215,9 @@ public interface PutProperty extends PropertyCollection, BiConsumer<String,Strin
      * the given set of exceptions.
      *
      * <p>
-     * This default implementation defers to {@link #putProperties(GetProperty, Collection)}, wrapping the given Map to
-     * create a {@link GetProperty} from which name-value pairs can be read, and passing on the exceptions. It
-     * gracefully handles null arguments.
+     * This default implementation defers to {@link #putAllPropertiesExcept(GetProperty, Collection)}, wrapping the
+     * given Map to create a {@link GetProperty} from which name-value pairs can be read, and passing on the exceptions.
+     * It gracefully handles null arguments.
      *
      * @param source
      *     the Map containing the name-value pairs to be added.
@@ -226,12 +225,11 @@ public interface PutProperty extends PropertyCollection, BiConsumer<String,Strin
      *     any property names for which the name-value pairs from the given {@link Map} should be omitted from this
      *     operation.
      */
-    @Beta
-    public default void copyFrom(Map<? super String,? super String> source, Collection<?> exceptions) {
+    public default void copyFromExcept(Map<? super String,? super String> source, Collection<?> exceptions) {
         if (CollectionUtil.isEmpty(source)) {
             return;
         }
-        putProperties(SimpleProperties.asGetProperty(source), exceptions);
+        putAllPropertiesExcept(SimpleProperties.asGetProperty(source), exceptions);
     }
 
     /**

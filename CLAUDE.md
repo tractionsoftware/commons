@@ -7,7 +7,7 @@
 
 ## Project
 
-Maven project: `com.tractionsoftware.commons:tractionsoftware-commons:4.0.0-SNAPSHOT`
+Maven project: `com.tractionsoftware.commons:tractionsoftware-commons:4.0.1-SNAPSHOT`
 
 ## Build
 

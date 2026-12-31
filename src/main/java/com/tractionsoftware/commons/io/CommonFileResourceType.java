@@ -65,7 +65,7 @@ public enum CommonFileResourceType implements FileResourceType {
     EXTERNAL(false),
 
     /**
-     * A thumbnail of a content image.
+     * A thumbnail for a content image.
      */
     CONTENT_THUMBNAIL(false),
 
@@ -80,6 +80,7 @@ public enum CommonFileResourceType implements FileResourceType {
         this.supportsContentId = supportsContentId;
     }
 
+    @Override
     public final boolean supportsContentId() {
         return supportsContentId;
     }

@@ -23,7 +23,6 @@ package com.tractionsoftware.commons.properties;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -128,9 +127,9 @@ public final class ImmutablePropStoreTest {
     }
 
     @Test
-    public void putProperties_throwsUnsupportedOperationException() {
+    public void putAllPropertiesExcept_throwsUnsupportedOperationException() {
         MapPropertyStore<Object> src = MapPropertyStore.createDefaultInstance();
-        assertThrows(UnsupportedOperationException.class, () -> immutable().putProperties(src, null));
+        assertThrows(UnsupportedOperationException.class, () -> immutable().putAllPropertiesExcept(src, null));
     }
 
     @Test

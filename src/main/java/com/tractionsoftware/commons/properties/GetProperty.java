@@ -381,15 +381,15 @@ public interface GetProperty extends PropertyCollection {
      * Copies all the name-value pairs from the this GetProperty2 to the given {@link Map}.
      *
      * <p>
-     * This default implementation defers to {@link #copyTo(Map, Collection)}, passing null for the exceptions. This
-     * should be adequate for most implementations.
+     * This default implementation defers to {@link #copyToExcept(Map, Collection)}, passing null for the exceptions.
+     * This should be adequate for most implementations.
      *
      * @param map
      *     the {@link Map} to which the name-value pairs should be copied.
      */
     @Beta
     public default void copyTo(Map<? super String,? super String> map) {
-        copyTo(map, null);
+        copyToExcept(map, null);
     }
 
     /**
@@ -403,7 +403,7 @@ public interface GetProperty extends PropertyCollection {
      *     operation.
      */
     @Beta
-    public default void copyTo(Map<? super String,? super String> map, Collection<?> exceptions) {
+    public default void copyToExcept(Map<? super String,? super String> map, Collection<?> exceptions) {
         if (map == null) {
             return;
         }

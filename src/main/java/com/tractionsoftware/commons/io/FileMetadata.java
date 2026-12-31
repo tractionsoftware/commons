@@ -32,7 +32,7 @@ import java.util.Objects;
  * advertised name, its media type (i.e., "Content-Type" or "mime type"), various "Content-*" headers that are
  * associated with an original MIME part (i.e., email attachment) from which the file was created, whether it has been
  * "persisted" to its final storage location or is a temporary file, and other properties. The underlying file may be a
- * file on disk, or in any other repository.
+ * file on disk, or in any other repository; or even a remote resource.
  *
  * <p>
  * Contrast with {@link FileResource} which provides access to the actual file (i.e., the file's actual data, wherever
@@ -200,6 +200,13 @@ public interface FileMetadata {
         return FileNameUtil.getExtension(getFilename(), null);
     }
 
+    /**
+     * Returns true if the file resource appears to be an image, based on its {@link #getContentType() content type} or
+     * {@link #getExtension() file extension}.
+     *
+     * @return true if the file resource appears to be an image; false otherwise.
+     * @see ImageUtil#isImage(String, String)
+     */
     public default boolean appearsToBeImage() {
         if (ImageUtil.isImage(getExtension(), getContentType())) {
             return true;
@@ -217,6 +224,31 @@ public interface FileMetadata {
      */
     @Nonnull
     public FileMetadata toReadOnly();
+
+    /**
+     * Returns true if this FileMetadata represents a place-holder for a file that could not be received or stored
+     * (e.g., when a temporary file would have been created for an upload, but the upload failed). This should generally
+     * correspond to {@link TempFileResource#hadError()}.
+     *
+     * @return true if this FileMetadata represents a place-holder for a file that could not be received; false
+     *     otherwise.
+     */
+    public default boolean hasError() {
+        if (getErrorMessage() == null) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Returns an error message if this FileMetadata represents a place-holder for a file that could not be received
+     * (e.g., when a temporary file would have been created for an upload, but the upload failed). This should generally
+     * correspond to {@link TempFileResource#getErrorMessage()}.
+     *
+     * @return an error message if this FileMetadata represents a place-holder for a file that could not be received
+     *     (e.g., could not be stored as a temporary file).
+     */
+    public String getErrorMessage();
 
     /**
      * Creates a new {@link MutableFileMetadata} populated by copying all properties from this FileMetadata.
@@ -249,7 +281,36 @@ public interface FileMetadata {
         destination.setContentId(getContentId());
         destination.setContentLocation(getContentLocation());
         destination.setContentBase(getContentBase());
+        destination.setErrorMessage(getErrorMessage());
 
+    }
+
+    /**
+     * Returns true if the given SimpleMutableFileMetadata instance has <em>all</em> the same properties as this
+     * instance.
+     *
+     * @param other
+     *     the SimpleMutableFileMetadata to compare.
+     * @return true if the given SimpleMutableFileMetadata instance has <em>all</em> the same properties as this
+     *     instance; false otherwise, including if the other instance is null.
+     */
+    public default boolean isIdenticalTo(@Nullable FileMetadata other) {
+        if (other == null) {
+            return false;
+        }
+        if (Objects.equals(getFilename(), other.getFilename()) &&
+            Objects.equals(getURI(), other.getURI()) &&
+            Objects.equals(getDescription(), other.getDescription()) &&
+            Objects.equals(getContentType(), other.getContentType()) &&
+            (getNumber() == other.getNumber()) &&
+            (isReferenceToPersistedFile() == other.isReferenceToPersistedFile()) &&
+            Objects.equals(getContentId(), other.getContentId()) &&
+            Objects.equals(getContentLocation(), other.getContentLocation()) &&
+            Objects.equals(getContentBase(), other.getContentBase()) &&
+            Objects.equals(getErrorMessage(), other.getErrorMessage())) {
+            return true;
+        }
+        return false;
     }
 
 }

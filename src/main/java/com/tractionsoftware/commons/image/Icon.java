@@ -91,8 +91,9 @@ public interface Icon {
     }
 
     /**
-     * Returns a Content-ID to use for this icon resource for at least the duration of the current request. Invocations
-     * on other requests for a FileInfo object referring to the same underlying resource may return different values.
+     * Returns a Content-ID to use for this icon resource for at least the current context (e.g., the duration of the
+     * current request). Invocations on other requests for a FileResource object referring to the same underlying
+     * resource may return different values.
      *
      * @return a Content-ID to use for this file resource for at least the duration of the current request.
      */

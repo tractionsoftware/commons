@@ -128,7 +128,7 @@ public final class ImmutablePropStore<R> extends StaticForwardingPropStore<R> {
      * Throws an {@link UnsupportedOperationException}.
      */
     @Override
-    public final void putProperties(GetProperty source, Collection<?> exceptions) {
+    public final void putAllPropertiesExcept(GetProperty source, Collection<?> exceptions) {
         throw new UnsupportedOperationException();
     }
 
@@ -144,7 +144,7 @@ public final class ImmutablePropStore<R> extends StaticForwardingPropStore<R> {
      * Throws an {@link UnsupportedOperationException}.
      */
     @Override
-    public final void copyFrom(Map<? super String,? super String> source, Collection<?> exceptions) {
+    public final void copyFromExcept(Map<? super String,? super String> source, Collection<?> exceptions) {
         throw new UnsupportedOperationException();
     }
 

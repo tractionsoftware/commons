@@ -52,6 +52,11 @@ public final class ErrorTempFileResource extends FileMetadataBasedFileResource<M
     }
 
     @Override
+    public boolean deleteOnExit() {
+        return true;
+    }
+
+    @Override
     public final void save() throws IOException {
         throw fileNotFoundException();
     }
@@ -71,11 +76,13 @@ public final class ErrorTempFileResource extends FileMetadataBasedFileResource<M
         return true;
     }
 
+    @Nonnull
     @Override
     public final OutputStream getOutputStream() throws IOException {
         throw fileNotFoundException();
     }
 
+    @Nonnull
     @Override
     public final PrintWriter getUtf8PrintWriter() throws IOException {
         throw fileNotFoundException();

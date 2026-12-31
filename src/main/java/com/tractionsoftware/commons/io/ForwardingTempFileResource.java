@@ -38,6 +38,11 @@ public abstract class ForwardingTempFileResource extends ForwardingFileResource 
     }
 
     @Override
+    public boolean deleteOnExit() {
+        return delegate().deleteOnExit();
+    }
+
+    @Override
     public void save() throws IOException {
         delegate().save();
     }
@@ -52,11 +57,13 @@ public abstract class ForwardingTempFileResource extends ForwardingFileResource 
         return delegate().getErrorMessage();
     }
 
+    @Nonnull
     @Override
     public OutputStream getOutputStream() throws IOException {
         return delegate().getOutputStream();
     }
 
+    @Nonnull
     @Override
     public PrintWriter getUtf8PrintWriter() throws IOException {
         return delegate().getUtf8PrintWriter();

@@ -54,11 +54,11 @@ import java.util.Objects;
  * in any medium or repository, and is not limited an ordinary file system.
  *
  * <p>
- * FileInfo objects are not intended to represent a dynamically generated resource, but there is nothing in this API
+ * FileResource objects are not intended to represent a dynamically generated resource, but there is nothing in this API
  * that rules that out. (The same may not be true of sub-interfaces.)
  *
  * <p>
- * FileInfo objects, like most other SDK objects, are only created on demand contingent upon the requesting user's
+ * FileResource objects, like most other SDK objects, are only created on demand contingent upon the requesting user's
  * permission to access the underlying file, and should never be shared across request threads.
  *
  * @author Andy Keller, Dave Shepperton
@@ -78,8 +78,8 @@ public interface FileResource {
     public FileResourceType getType();
 
     /**
-     * Returns true if this FileInfo is "valid." If a FileInfo instance is not valid, any method whose implementation
-     * requires read or write access to the file's data or metadata, such as {@link #getInputStream()} or
+     * Returns true if this FileResource is "valid." If a FileResource instance is not valid, any method whose
+     * implementation requires read or write access to the file's data or metadata, such as {@link #getInputStream()} or
      * {@link #getByteSize()}, may throw an Exception, or may return an value that would otherwise be invalid.
      *
      * <p>
@@ -88,7 +88,7 @@ public interface FileResource {
      * other implementation-dependent test. Subclasses representing special types of resources may override not just
      * this method but also this definition of validity.
      *
-     * @return true if this FileInfo is "valid"; false otherwise.
+     * @return true if this FileResource is "valid"; false otherwise.
      */
     public boolean isValid();
 
@@ -138,13 +138,13 @@ public interface FileResource {
      * <p>
      * Although clients are responsible for closing all InputStreams retrieved via this method, in order to avoid
      * leaking file descriptors, implementations should take appropriate precautions to ensure that those instances are
-     * still cleaned up when the FileInfo instance is being finalized.
+     * still cleaned up when the FileResource instance is being finalized.
      *
      * <p>
-     * If the FileInfo implementation also supports write operations as well as read operations (e.g., via methods that
-     * return {@link java.io.OutputStream}s or {@link java.io.Writer}s that can be used to modify the contents of the
-     * underlying file resource), clients must dispose of the resources required for that write access before invoking
-     * this method.
+     * If the FileResource implementation also supports write operations as well as read operations (e.g., via methods
+     * that return {@link java.io.OutputStream}s or {@link java.io.Writer}s that can be used to modify the contents of
+     * the underlying file resource), clients must dispose of the resources required for that write access before
+     * invoking this method.
      *
      * @throws IOException
      *     if a problem is encountered while attempting to open the underlying file resource, or if the resource is a
@@ -171,7 +171,7 @@ public interface FileResource {
      * <p>
      * Although clients are responsible for closing all Readers retrieved via this method, in order to avoid leaking
      * file descriptors, implementations should take appropriate precautions to ensure that those instances are still
-     * cleaned up when the FileInfo instance is being finalized.
+     * cleaned up when the FileResource instance is being finalized.
      *
      * @return a {@link Reader} to read underlying file's contents as text.
      * @throws IOException
@@ -180,11 +180,12 @@ public interface FileResource {
      *     optionally if another method providing read/write access to the underlying file's contents has already been
      *     invoked and the resulting object has not yet been closed.
      * @throws UnsupportedOperationException
-     *     optionally if this FileInfo is known to represent a non-text resource. Also in some rare cases, if the
+     *     optionally if this FileResource is known to represent a non-text resource. Also in some rare cases, if the
      *     resource may be {@link #isValid() valid}, but the implementation does not support directly reading the
      *     underlying data, possibly because it was never intended that should be required. See
      *     {@link #getInputStream()}.
      */
+    @Nonnull
     public default BufferedReader getReader() throws IOException {
         return getReader(null);
     }
@@ -201,7 +202,7 @@ public interface FileResource {
      * <p>
      * Although clients are responsible for closing all Readers retrieved via this method, in order to avoid leaking
      * file descriptors, implementations should take appropriate precautions to ensure that those instances are still
-     * cleaned up when the FileInfo instance is being finalized.
+     * cleaned up when the FileResource instance is being finalized.
      *
      * @param charset
      *     a {@link Charset} to use in place of the one returned by {@link #getCharset()}. If the client knows the
@@ -214,11 +215,12 @@ public interface FileResource {
      *     optionally if another method providing read/write access to the underlying file's contents has already been
      *     invoked and the resulting object has not yet been closed.
      * @throws UnsupportedOperationException
-     *     optionally if this FileInfo is known to represent a non-text resource. Also, in some rare cases, if the
+     *     optionally if this FileResource is known to represent a non-text resource. Also, in some rare cases, if the
      *     resource may be {@link #isValid() valid}, but the implementation does not support directly reading the
      *     underlying data, possibly because it was never intended that should be required. See
      *     {@link #getInputStream()}.
      */
+    @Nonnull
     public default BufferedReader getReader(Charset charset) throws IOException {
         return IOUtil.getBufferedReader(getInputStream(), Objects.requireNonNullElseGet(charset, this::getCharset));
     }
@@ -238,11 +240,12 @@ public interface FileResource {
      *     optionally if another method providing read/write access to the underlying file's contents has already been
      *     invoked and the resulting object has not yet been closed.
      * @throws UnsupportedOperationException
-     *     optionally if this FileInfo is known to represent a non-text resource. Also, in some rare cases, if the
+     *     optionally if this FileResource is known to represent a non-text resource. Also, in some rare cases, if the
      *     resource may be {@link #isValid() valid}, but the implementation does not support directly reading the
      *     underlying data, possibly because it was never intended that should be required. See
      *     {@link #getInputStream()}.
      */
+    @Nonnull
     public default String readString() throws IOException {
         return readString(null);
     }
@@ -267,11 +270,12 @@ public interface FileResource {
      *     optionally if another method providing read/write access to the underlying file's contents has already been
      *     invoked and the resulting object has not yet been closed.
      * @throws UnsupportedOperationException
-     *     optionally if this FileInfo is known to represent a non-text resource. Also, in some rare cases, if the
+     *     optionally if this FileResource is known to represent a non-text resource. Also, in some rare cases, if the
      *     resource may be {@link #isValid() valid}, but the implementation does not support directly reading the
      *     underlying data, possibly because it was never intended that should be required. See
      *     {@link #getInputStream()}.
      */
+    @Nonnull
     public default String readString(Charset charset) throws IOException {
         try (Reader reader = getReader(Objects.requireNonNullElseGet(charset, this::getCharset))) {
             return IOUtil.readContent(reader);
@@ -282,8 +286,8 @@ public interface FileResource {
      * Returns a {@link DigestInputStream} that can be used to compute a digest for the contents of this file while
      * reading the contents.
      *
-     * @return a {@link DigestInputStream} that can be used to compute a digest for the contents of this file while *
-     *     reading it, if this file does not represent a directory; null otherwise.
+     * @return a {@link DigestInputStream} that can be used to compute a digest for the contents of this file while
+     *     reading it, if this file does not represent a directory.
      * @throws IOException
      *     if a problem is encountered while attempting to open the underlying file resource, or if the resource is a
      *     directory or other collection rather than a single file.
@@ -298,6 +302,7 @@ public interface FileResource {
      * @see #getMD5Hash()
      * @see #getPaddedMD5Hash()
      */
+    @Nonnull
     public default DigestInputStream getDigestInputStream() throws IOException {
         return MD5Util.createDigestInputStream(this);
     }
@@ -317,6 +322,7 @@ public interface FileResource {
      * @see #getMD5Hash()
      * @see #getPaddedMD5Hash()
      */
+    @Nullable
     public default byte[] getMD5() {
         return MD5Util.digest(this).hashBytes();
     }
@@ -370,6 +376,7 @@ public interface FileResource {
      * @return the {@link Charset} representing the encoding that should be used to decode the contents of this file as
      *     text, if any; or null if the file resource's contents are known not to be textual.
      */
+    @Nullable
     public default Charset getCharset() {
         String contentTypeSpec = getContentType();
         if (contentTypeSpec != null) {
@@ -410,10 +417,10 @@ public interface FileResource {
     public String getContentType();
 
     /**
-     * Returns a Content-ID to use for this file resource for at least the duration of the current request. Invocations
-     * on other requests for a FileInfo object referring to the same underlying resource may return different values.
+     * Returns a Content-ID to use for this file resource in the current context. Invocations on other requests for a
+     * FileResource object referring to the same underlying resource may return different values.
      *
-     * @return a Content-ID to use for this file resource for at least the duration of the current request.
+     * @return a Content-ID to use for this file resource in the current context.
      * @throws UnsupportedOperationException
      *     in some rare cases, if the resource is {@link #isValid() valid}, but should not be included by CID.
      */
@@ -488,9 +495,10 @@ public interface FileResource {
 
     /**
      * Returns a {@link SimpleMutableFileMetadata} encapsulating the metadata for the file represented by this
-     * FileInfo.
+     * FileResource.
      *
-     * @return a {@link SimpleMutableFileMetadata} encapsulating the metadata for the file represented by this FileInfo.
+     * @return a {@link SimpleMutableFileMetadata} encapsulating the metadata for the file represented by this
+     *     FileResource.
      */
     @Nonnull
     public FileMetadata getMetadata();
@@ -517,8 +525,8 @@ public interface FileResource {
     }
 
     /**
-     * Returns true if this FileInfo represents a file that is backed by a persistent store, whether or not the resource
-     * actually exists.
+     * Returns true if this FileResource represents a file that is backed by a persistent store, whether or not the
+     * resource actually exists.
      *
      * <p>
      * The most common example of when this method would return false would be the case of a {@link TempFileResource},
@@ -529,7 +537,7 @@ public interface FileResource {
      * This default implementation returns true. Subclasses should override it if they represent file resources not
      * backed by data in a persistent store.
      *
-     * @return true if this FileInfo represents a file that is backed by a persistent store; false otherwise.
+     * @return true if this FileResource represents a file that is backed by a persistent store; false otherwise.
      */
     public default boolean isPersistent() {
         return true;

@@ -97,7 +97,7 @@ class SimpleMutableFileMetadataTest {
 
         @Nonnull
         @Override
-        public SizedInputStream getInputStream() throws IOException {
+        public SizedInputStream getInputStream() {
             return SizedInputStream.forInputStream(new ByteArrayInputStream(contents), contents.length);
         }
 
@@ -142,9 +142,9 @@ class SimpleMutableFileMetadataTest {
      * An {@link AbstractIconFile}-based test double backed by the real "heron-320x219.jpg" test resource. Note that
      * {@link #getMetadata()} is deliberately overridden with a plain, directly-constructed
      * {@link SimpleMutableFileMetadata} rather than relying on {@link AbstractIconFile}'s default implementation, which
-     * defers back to {@code SimpleMutableFileMetadata.createForIconFileInfo(this)}; relying on the default here would
-     * cause infinite recursion, since {@code createForIconFileInfo} itself calls {@code iconFile.getMetadata()} (via
-     * {@code createCopyFromFileInfo}).
+     * defers back to {@code SimpleMutableFileMetadata.createForIconFileResource(this)}; relying on the default here
+     * would cause infinite recursion, since {@code createForIconFileResource} itself calls
+     * {@code iconFile.getMetadata()} (via {@code createCopyFromFileResource}).
      */
     private static class HeronIconFileResource extends AbstractIconFile {
 
@@ -170,7 +170,7 @@ class SimpleMutableFileMetadataTest {
 
         @Nonnull
         @Override
-        public SizedInputStream getInputStream() throws IOException {
+        public SizedInputStream getInputStream() {
             return SizedInputStream.forInputStream(new ByteArrayInputStream(contents), contents.length);
         }
 
@@ -335,41 +335,56 @@ class SimpleMutableFileMetadataTest {
     }
 
     @Test
-    void equals_notSameType_returnsFalse() {
+    void symmetricEquals_ownReadOnlyView() {
         SimpleMutableFileMetadata m = new SimpleMutableFileMetadata();
-        assertFalse(m.equals("not a SimpleMutableFileMetadata"));
+        m.setURI(URI.create("file://tmp/example.pdf"));
+        FileMetadata readOnly = m.toReadOnly();
+        assertEquals(m, readOnly);
+        assertEquals(readOnly, m);
     }
 
     // ---------------------------------------------------------------------------
-    // isSameFileData
+    // hasAllIdenticalProperties
     // ---------------------------------------------------------------------------
 
     @Test
-    void isSameFileData_identicalObjects_returnsTrue() {
+    void hasAllIdenticalProperties_identicalObjects_returnsTrue() {
         SimpleMutableFileMetadata a = new SimpleMutableFileMetadata();
         a.setFilename("x.txt");
         a.setDescription("desc");
-        assertTrue(a.isSameFileData(a));
+        assertTrue(a.hasAllIdenticalProperties(a));
     }
 
     @Test
-    void isSameFileData_null_returnsFalse() {
+    void hasAllIdenticalProperties_null_returnsFalse() {
         SimpleMutableFileMetadata a = new SimpleMutableFileMetadata();
-        assertFalse(a.isSameFileData(null));
+        assertFalse(a.hasAllIdenticalProperties(null));
     }
 
     @Test
-    void isSameFileData_differentFilename_returnsFalse() {
+    void hasAllIdenticalProperties_differentFilename_returnsFalse() {
         SimpleMutableFileMetadata a = new SimpleMutableFileMetadata();
         a.setFilename("a.txt");
         SimpleMutableFileMetadata b = new SimpleMutableFileMetadata();
         b.setFilename("b.txt");
-        assertFalse(a.isSameFileData(b));
+        assertFalse(a.hasAllIdenticalProperties(b));
     }
 
     // ---------------------------------------------------------------------------
     // createFromFileName
     // ---------------------------------------------------------------------------
+
+    @Test
+    void createFromFileName_acceptsNullName() {
+        SimpleMutableFileMetadata m = SimpleMutableFileMetadata.createFromFileName(null);
+        assertNull(m.getFilename());
+    }
+
+    @Test
+    void createFromFileName_acceptsEmptyName() {
+        SimpleMutableFileMetadata m = SimpleMutableFileMetadata.createFromFileName("");
+        assertEquals("", m.getFilename());
+    }
 
     @Test
     void createFromFileName_setsFilename() {
@@ -674,11 +689,11 @@ class SimpleMutableFileMetadataTest {
     }
 
     // ---------------------------------------------------------------------------
-    // createCopyFromFileInfo
+    // createCopyFromFileResource
     // ---------------------------------------------------------------------------
 
     @Test
-    void createCopyFromFileInfo_copiesExpectedFields() {
+    void createCopyFromFileResource_copiesExpectedFields() {
         SimpleMutableFileMetadata source = new SimpleMutableFileMetadata();
         source.setFilename("source.txt");
         source.setDescription("a description");
@@ -694,7 +709,7 @@ class SimpleMutableFileMetadataTest {
         source.setResourceType(CommonFileResourceType.OTHER);
 
         TestFileResource fileResource = new TestFileResource("source.txt", "text/plain", new byte[0], source);
-        SimpleMutableFileMetadata copy = SimpleMutableFileMetadata.createCopyFromFileInfo(fileResource);
+        SimpleMutableFileMetadata copy = SimpleMutableFileMetadata.createCopyFromFileResource(fileResource);
 
         assertEquals("source.txt", copy.getFilename());
         assertEquals("a description", copy.getDescription());
@@ -708,14 +723,14 @@ class SimpleMutableFileMetadataTest {
     }
 
     @Test
-    void createCopyFromFileInfo_doesNotCopyDisplayNameOrResourceType() {
+    void createCopyFromFileResource_doesNotCopyDisplayNameOrResourceType() {
         SimpleMutableFileMetadata source = new SimpleMutableFileMetadata();
         source.setFilename("source.txt");
         source.setDisplayName("Display Name");
         source.setResourceType(CommonFileResourceType.OTHER);
 
         TestFileResource fileResource = new TestFileResource("source.txt", null, new byte[0], source);
-        SimpleMutableFileMetadata copy = SimpleMutableFileMetadata.createCopyFromFileInfo(fileResource);
+        SimpleMutableFileMetadata copy = SimpleMutableFileMetadata.createCopyFromFileResource(fileResource);
 
         // displayName falls back to filename when not explicitly set, so it should equal the filename, not "Display Name".
         assertEquals("source.txt", copy.getDisplayName());
@@ -723,47 +738,47 @@ class SimpleMutableFileMetadataTest {
     }
 
     @Test
-    void createCopyFromFileInfo_returnsNewIndependentInstance() {
+    void createCopyFromFileResource_returnsNewIndependentInstance() {
         TestFileResource fileResource = new TestFileResource("x.txt", "text/plain", new byte[0]);
-        SimpleMutableFileMetadata copy1 = SimpleMutableFileMetadata.createCopyFromFileInfo(fileResource);
-        SimpleMutableFileMetadata copy2 = SimpleMutableFileMetadata.createCopyFromFileInfo(fileResource);
+        SimpleMutableFileMetadata copy1 = SimpleMutableFileMetadata.createCopyFromFileResource(fileResource);
+        SimpleMutableFileMetadata copy2 = SimpleMutableFileMetadata.createCopyFromFileResource(fileResource);
         assertNotSame(copy1, copy2);
         copy1.setFilename("changed.txt");
         assertEquals("x.txt", copy2.getFilename());
     }
 
     @Test
-    void createCopyFromFileInfo_nullArgument_throwsNullPointerException() {
-        assertThrows(NullPointerException.class, () -> SimpleMutableFileMetadata.createCopyFromFileInfo(null));
+    void createCopyFromFileResource_nullArgument_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> SimpleMutableFileMetadata.createCopyFromFileResource(null));
     }
 
     // ---------------------------------------------------------------------------
-    // createForIconFileInfo
+    // createForIconFileResource
     // ---------------------------------------------------------------------------
 
     @Test
-    void createForIconFileInfo_setsDisplayNameFromIconFile() {
+    void createForIconFileResource_setsDisplayNameFromIconFile() {
         byte[] heronBytes = loadHeronBytes();
         HeronIconFileResource heron = new HeronIconFileResource(heronBytes, "heron.jpg", "A Heron Photo");
-        SimpleMutableFileMetadata metadata = SimpleMutableFileMetadata.createForIconFileInfo(heron);
+        SimpleMutableFileMetadata metadata = SimpleMutableFileMetadata.createForIconFileResource(heron);
         assertEquals("A Heron Photo", metadata.getDisplayName());
         assertEquals("heron.jpg", metadata.getFilename());
     }
 
     @Test
-    void createForIconFileInfo_displayNameFallsBackToFilename_whenIconFileHasNoDisplayName() {
+    void createForIconFileResource_displayNameFallsBackToFilename_whenIconFileHasNoDisplayName() {
         byte[] heronBytes = loadHeronBytes();
         HeronIconFileResource heron = new HeronIconFileResource(heronBytes, "heron.jpg", null);
-        SimpleMutableFileMetadata metadata = SimpleMutableFileMetadata.createForIconFileInfo(heron);
+        SimpleMutableFileMetadata metadata = SimpleMutableFileMetadata.createForIconFileResource(heron);
         // setDisplayName(null) was called, so getDisplayName() falls back to the filename.
         assertEquals("heron.jpg", metadata.getDisplayName());
     }
 
     @Test
-    void createForIconFileInfo_populatesByteSizeAndFormattedSize() {
+    void createForIconFileResource_populatesByteSizeAndFormattedSize() {
         byte[] heronBytes = loadHeronBytes();
         HeronIconFileResource heron = new HeronIconFileResource(heronBytes, "heron.jpg", "Heron");
-        SimpleMutableFileMetadata metadata = SimpleMutableFileMetadata.createForIconFileInfo(heron);
+        SimpleMutableFileMetadata metadata = SimpleMutableFileMetadata.createForIconFileResource(heron);
 
         GetPutProperty props = metadata.asGetPutProperty(heron);
         assertEquals(Long.toString(heronBytes.length), props.getProperty(SimpleMutableFileMetadata.PROP_NAME_BYTESIZE));
@@ -774,10 +789,10 @@ class SimpleMutableFileMetadataTest {
     }
 
     @Test
-    void createForIconFileInfo_populatesImageWidthAndHeight() {
+    void createForIconFileResource_populatesImageWidthAndHeight() {
         byte[] heronBytes = loadHeronBytes();
         HeronIconFileResource heron = new HeronIconFileResource(heronBytes, "heron.jpg", "Heron");
-        SimpleMutableFileMetadata metadata = SimpleMutableFileMetadata.createForIconFileInfo(heron);
+        SimpleMutableFileMetadata metadata = SimpleMutableFileMetadata.createForIconFileResource(heron);
 
         GetPutProperty props = metadata.asGetPutProperty(heron);
         assertEquals("320", props.getProperty(SimpleMutableFileMetadata.PROP_NAME_IMAGE_WIDTH));
@@ -785,8 +800,8 @@ class SimpleMutableFileMetadataTest {
     }
 
     @Test
-    void createForIconFileInfo_nullArgument_throwsNullPointerException() {
-        assertThrows(NullPointerException.class, () -> SimpleMutableFileMetadata.createForIconFileInfo(null));
+    void createForIconFileResource_nullArgument_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> SimpleMutableFileMetadata.createForIconFileResource(null));
     }
 
     // ---------------------------------------------------------------------------
@@ -1008,7 +1023,7 @@ class SimpleMutableFileMetadataTest {
     void ensureGoodFilename_nullFilenameAndContentType_usesDefaultBaseName() {
         SimpleMutableFileMetadata metadata = new SimpleMutableFileMetadata();
         metadata.ensureGoodFilename();
-        assertEquals("Untitled", metadata.getFilename());
+        assertEquals(FileNameUtil.DEFAULT_BASE_FILE_NAME, metadata.getFilename());
     }
 
     @Test

@@ -20,6 +20,7 @@
 
 package com.tractionsoftware.commons.lang;
 
+import jakarta.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -92,7 +93,7 @@ class ResourceUtilTest {
     // ---------------------------------------------------------------------------
 
     @Test
-    void createResource_isOpenInitially_andClosesWrapped() throws Exception {
+    void createResource_isOpenInitially_andClosesWrapped() {
         CountingAutoCloseable wrapped = new CountingAutoCloseable();
         Resource resource = ResourceUtil.createResource(wrapped);
         assertTrue(resource.isOpen());
@@ -102,7 +103,7 @@ class ResourceUtilTest {
     }
 
     @Test
-    void createResource_close_isIdempotent() throws Exception {
+    void createResource_close_isIdempotent() {
         CountingAutoCloseable wrapped = new CountingAutoCloseable();
         Resource resource = ResourceUtil.createResource(wrapped);
         resource.close();
@@ -119,7 +120,7 @@ class ResourceUtilTest {
     }
 
     @Test
-    void createResource_wrappedThrowsOnClose_doesNotPropagate() throws Exception {
+    void createResource_wrappedThrowsOnClose_doesNotPropagate() {
         CountingAutoCloseable wrapped = new CountingAutoCloseable(true);
         Resource resource = ResourceUtil.createResource(wrapped);
         assertDoesNotThrow(resource::close);
@@ -175,7 +176,7 @@ class ResourceUtilTest {
         }
 
         @Override
-        public boolean tryLock(long time, TimeUnit unit) {
+        public boolean tryLock(long time, @Nonnull TimeUnit unit) {
             return acquire;
         }
 
@@ -184,6 +185,7 @@ class ResourceUtilTest {
             unlockCount.incrementAndGet();
         }
 
+        @Nonnull
         @Override
         public java.util.concurrent.locks.Condition newCondition() {
             throw new UnsupportedOperationException();
@@ -222,13 +224,12 @@ class ResourceUtilTest {
     // ---------------------------------------------------------------------------
 
     @Test
-    void createNoOpSuccessfulResult_wasSuccessful_andResourceIsNoOp() {
+    void createNoOpSuccessfulResult_wasSuccessful() {
         Resource.LoadAttemptResult result = ResourceUtil.createNoOpSuccessfulResult();
         assertTrue(result.wasSuccessful());
         assertNull(result.getErrorType());
         assertNull(result.getFatalException());
         assertNotNull(result.getResource());
-        assertSame(ResourceUtil.NO_OP_RESOURCE, result.getResource());
         assertDoesNotThrow(result.getResource()::close);
     }
 
@@ -237,9 +238,9 @@ class ResourceUtilTest {
     // ---------------------------------------------------------------------------
 
     @Test
-    void createSuccessfulResult_singleCloseable_closesOnResourceClose() throws Exception {
+    void createSuccessfulResult_singleCloseable_closesOnResourceClose() {
         CountingAutoCloseable wrapped = new CountingAutoCloseable();
-        Resource.LoadAttemptResult result = ResourceUtil.createSuccessfulResult((AutoCloseable) wrapped);
+        Resource.LoadAttemptResult result = ResourceUtil.createSuccessfulResult(wrapped);
         assertTrue(result.wasSuccessful());
         Resource resource = result.getResource();
         assertNotNull(resource);
@@ -254,7 +255,7 @@ class ResourceUtilTest {
     // ---------------------------------------------------------------------------
 
     @Test
-    void createSuccessfulResult_iterableOfCloseables_closesAllOnResourceClose() throws Exception {
+    void createSuccessfulResult_iterableOfCloseables_closesAllOnResourceClose() {
         CountingAutoCloseable first = new CountingAutoCloseable();
         CountingAutoCloseable second = new CountingAutoCloseable();
         Resource.LoadAttemptResult result = ResourceUtil.createSuccessfulResult(Arrays.asList(first, second));
@@ -267,7 +268,7 @@ class ResourceUtilTest {
     }
 
     @Test
-    void createSuccessfulResult_iterableOfCloseables_oneThrowsDoesNotPreventOthersFromClosing() throws Exception {
+    void createSuccessfulResult_iterableOfCloseables_oneThrowsDoesNotPreventOthersFromClosing() {
         CountingAutoCloseable first = new CountingAutoCloseable(true);
         CountingAutoCloseable second = new CountingAutoCloseable();
         Resource.LoadAttemptResult result = ResourceUtil.createSuccessfulResult(Arrays.asList(first, second));

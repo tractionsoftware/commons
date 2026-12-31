@@ -34,7 +34,7 @@ import java.util.Objects;
 
 /**
  * An {@link IconFileResource} implementation in terms of a generic
- * {@link com.tractionsoftware.commons.io.FileResource}. Note that since instance carries a FileInfo, unlike other
+ * {@link com.tractionsoftware.commons.io.FileResource}. Note that since instance carries a FileResource, unlike other
  * IconFile implementations, these are not safe to be shared between threads.
  *
  * @author Dave Shepperton
@@ -58,8 +58,7 @@ public final class SimpleFileResourceIconFileAdapter extends AbstractIconFile {
 
     @Override
     public final boolean equals(Object other) {
-        if (other instanceof SimpleFileResourceIconFileAdapter otherAdapter &&
-            file.equals(otherAdapter.file)) {
+        if (other instanceof SimpleFileResourceIconFileAdapter otherAdapter && file.equals(otherAdapter.file)) {
             return true;
         }
         return false;

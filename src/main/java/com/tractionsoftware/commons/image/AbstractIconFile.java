@@ -112,11 +112,13 @@ public abstract class AbstractIconFile implements IconFileResource {
         return null;
     }
 
+    @Nonnull
     @Override
     public final BufferedReader getReader() {
         throw new UnsupportedOperationException("image data");
     }
 
+    @Nonnull
     @Override
     public final BufferedReader getReader(Charset charset) {
         throw new UnsupportedOperationException("image data");
@@ -148,14 +150,14 @@ public abstract class AbstractIconFile implements IconFileResource {
     }
 
     /**
-     * This default implementation defers to {@link SimpleMutableFileMetadata#createForIconFileInfo(IconFileResource)},
+     * This default implementation defers to {@link SimpleMutableFileMetadata#createForIconFileResource(IconFileResource)},
      * which was specifically designed to provide a convenient implementation for this method. It should be suitable for
      * all implementations unless the {@link FileMetadata} needs to carry special non-standard properties.
      */
     @Nonnull
     @Override
     public FileMetadata getMetadata() {
-        return SimpleMutableFileMetadata.createForIconFileInfo(this);
+        return SimpleMutableFileMetadata.createForIconFileResource(this);
     }
 
     @Nonnull

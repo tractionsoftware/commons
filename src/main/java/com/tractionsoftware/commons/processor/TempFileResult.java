@@ -22,8 +22,10 @@ package com.tractionsoftware.commons.processor;
 
 import com.tractionsoftware.commons.io.*;
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -39,6 +41,8 @@ import java.util.Objects;
  * @since 4.0
  */
 public final class TempFileResult extends Result {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(TempFileResult.class);
 
     /**
      * This is an interface for a simple helper object which provides data necessary to create TempFileResult
@@ -64,6 +68,7 @@ public final class TempFileResult extends Result {
          *
          * @return a name associated with the purpose of the code that produced this Helper.
          */
+        @Nonnull
         public String getName();
 
         /**
@@ -72,6 +77,7 @@ public final class TempFileResult extends Result {
          *
          * @return a suggested extension for the name of the temporary file, if one is desired; null otherwise.
          */
+        @Nullable
         public String getSuggestedTempFileExtension();
 
         /**
@@ -84,6 +90,7 @@ public final class TempFileResult extends Result {
          * @return {@link Logger} representing the diagnostic logger associated with the code that produced this Helper,
          *     if any; null otherwise.
          */
+        @Nullable
         public Logger getLogger();
 
     }
@@ -107,20 +114,21 @@ public final class TempFileResult extends Result {
         String fileName = FileNameUtil.getGoodNormalizedFileName(
             helper.getName() + FileNameUtil.EXTENSION_SEPARATOR_CHAR + ext, null, null, false
         );
-        TempFileResource tempFile = helper.tempFiles().create(
-            SimpleMutableFileMetadata.createFromFileName(fileName), null, helper.getLogger()
-        );
+
+        Logger logger = Objects.requireNonNullElse(helper.getLogger(), LOGGER);
+
+        TempFileResource tempFile = helper.tempFiles().create(fileName, null, logger);
 
         if (tempFile.hadError()) {
             throw new IOException("Temp file setup failed: " + tempFile.getErrorMessage());
         }
 
-        return new TempFileResult(tempFile, helper.getLogger());
+        return new TempFileResult(tempFile, logger);
 
     }
 
     /**
-     * Creates and returns a new TempFileResult instance wrapping an existing TempFile.
+     * Creates and returns a new TempFileResult instance wrapping an existing TempFileResource.
      *
      * @param tempFile
      *     the {@link TempFileResource} instance to be wrapped.
@@ -130,13 +138,12 @@ public final class TempFileResult extends Result {
      * @throws RuntimeException
      *     if the given {@link TempFileResource} instance is not valid.
      */
-    public static final TempFileResult getInstanceForExistingTempFile(@Nonnull TempFileResource tempFile, Logger logger)
-        throws RuntimeException {
+    public static final TempFileResult getInstanceForExistingTempFile(@Nonnull TempFileResource tempFile, @Nullable Logger logger) {
         Objects.requireNonNull(tempFile, "temp file");
         if (tempFile.hadError()) {
             throw new RuntimeException("Invalid temp file: " + tempFile);
         }
-        return new TempFileResult(tempFile, logger);
+        return new TempFileResult(tempFile, Objects.requireNonNullElse(logger, LOGGER));
     }
 
     /**
@@ -179,7 +186,7 @@ public final class TempFileResult extends Result {
      * @param logger
      *     the logger for information about this instance.
      */
-    private TempFileResult(TempFileResource tempFile, Logger logger) {
+    private TempFileResult(@Nonnull TempFileResource tempFile, @Nonnull Logger logger) {
         this.tempFile = tempFile;
         this.logger = logger;
         this.released = false;

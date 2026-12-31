@@ -134,11 +134,11 @@ public abstract class ForwardingPutProperty extends ForwardingObject implements 
 
         @Override
         public final void putAllProperties(GetProperty source) {
-            putProperties(source, null);
+            putAllPropertiesExcept(source, null);
         }
 
         @Override
-        public final void putProperties(GetProperty source, Collection<?> exceptions) {
+        public final void putAllPropertiesExcept(GetProperty source, Collection<?> exceptions) {
 
             if (source == null) {
                 return;
@@ -276,8 +276,8 @@ public abstract class ForwardingPutProperty extends ForwardingObject implements 
     }
 
     @Override
-    public void putProperties(GetProperty source, Collection<?> exceptions) {
-        delegate().putProperties(source, exceptions);
+    public void putAllPropertiesExcept(GetProperty source, Collection<?> exceptions) {
+        delegate().putAllPropertiesExcept(source, exceptions);
     }
 
 }

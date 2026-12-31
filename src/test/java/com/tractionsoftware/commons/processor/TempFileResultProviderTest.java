@@ -22,6 +22,7 @@ package com.tractionsoftware.commons.processor;
 
 import com.tractionsoftware.commons.io.LocalTempFileService;
 import com.tractionsoftware.commons.io.TempFileResource;
+import jakarta.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,24 +36,41 @@ public final class TempFileResultProviderTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TempFileResultProviderTest.class);
 
-    private static TempFileResult.Helper makeHelper() {
-        return new TempFileResult.Helper() {
-            @Override public TempFileResource.Factory tempFiles() { return LocalTempFileService.DEFAULT_FACTORY; }
-            @Override public String getName() { return "provider-test"; }
-            @Override public String getSuggestedTempFileExtension() { return "txt"; }
-            @Override public Logger getLogger() { return LOGGER; }
-        };
-    }
+    private static final TempFileResult.Helper HELPER = new TempFileResult.Helper() {
+
+        @Nonnull
+        @Override
+        public TempFileResource.Factory tempFiles() {
+            return LocalTempFileService.DEFAULT_FACTORY;
+        }
+
+        @Nonnull
+        @Override
+        public String getName() {
+            return "provider-test";
+        }
+
+        @Override
+        public String getSuggestedTempFileExtension() {
+            return "txt";
+        }
+
+        @Override
+        public Logger getLogger() {
+            return LOGGER;
+        }
+
+    };
 
     @Test
     void getInstance_returnsNonNull() {
-        ResultProvider provider = TempFileResultProvider.getInstance(makeHelper());
+        ResultProvider provider = TempFileResultProvider.getInstance(HELPER);
         assertNotNull(provider);
     }
 
     @Test
     void getEmptyResult_returnsNewResult() throws Exception {
-        ResultProvider provider = TempFileResultProvider.getInstance(makeHelper());
+        ResultProvider provider = TempFileResultProvider.getInstance(HELPER);
         Result result = provider.getEmptyResult();
         assertNotNull(result);
         result.release();
@@ -60,7 +78,7 @@ public final class TempFileResultProviderTest {
 
     @Test
     void getEmptyResult_calledTwice_returnsDifferentInstances() throws Exception {
-        ResultProvider provider = TempFileResultProvider.getInstance(makeHelper());
+        ResultProvider provider = TempFileResultProvider.getInstance(HELPER);
         Result r1 = provider.getEmptyResult();
         Result r2 = provider.getEmptyResult();
         assertNotSame(r1, r2);
