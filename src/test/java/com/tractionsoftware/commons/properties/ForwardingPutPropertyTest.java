@@ -159,13 +159,13 @@ public class ForwardingPutPropertyTest {
     }
 
     @Test
-    public void staticForwarding_delegatesPutProperties_withExceptions() {
+    public void staticForwarding_delegatesPutAllPropertiesExcept() {
         MapPropertyStore<Object> store = newStore();
         PutProperty fwd = new StaticForwardingPutProperty(store);
         MapPropertyStore<Object> source = newStore();
         source.putProperty("a", "1");
         source.putProperty("b", "2");
-        fwd.putProperties(source, List.of("b"));
+        fwd.putAllPropertiesExcept(source, List.of("b"));
         assertEquals("1", store.getProperty("a"));
         assertNull(store.getProperty("b"));
     }
@@ -391,7 +391,7 @@ public class ForwardingPutPropertyTest {
     }
 
     @Test
-    public void nameMappingPutProperty_putProperties_filtersExceptionsByUnmappedSourceName() {
+    public void nameMappingPutProperty_putAllPropertiesExcept_filtersExceptionsByUnmappedSourceName() {
         MapPropertyStore<Object> store = newStore();
         PutProperty wrapped = ForwardingPutProperty.wrapInNamespace(store, "ns");
         MapPropertyStore<Object> source = newStore();
@@ -400,17 +400,17 @@ public class ForwardingPutPropertyTest {
 
         // The exceptions are matched against the source's own (unmapped) property names, not the mapped names that
         // end up written to the delegate.
-        wrapped.putProperties(source, List.of("b"));
+        wrapped.putAllPropertiesExcept(source, List.of("b"));
 
         assertEquals("1", store.getProperty("ns_a"));
         assertNull(store.getProperty("ns_b"));
     }
 
     @Test
-    public void nameMappingPutProperty_putProperties_nullSource_doesNothing() {
+    public void nameMappingPutProperty_putAllPropertiesExcept_nullSource_doesNothing() {
         MapPropertyStore<Object> store = newStore();
         PutProperty wrapped = ForwardingPutProperty.wrapInNamespace(store, "ns");
-        wrapped.putProperties(null, List.of("anything"));
+        wrapped.putAllPropertiesExcept(null, List.of("anything"));
         assertTrue(store.getPropertyNames().isEmpty());
     }
 

@@ -30,22 +30,34 @@ public final class FileNameUtilTest {
 
     @Test
     public void testGetGoodNormalizedFileNameNull() {
-        assertEquals("Untitled.txt", FileNameUtil.getGoodNormalizedFileName(null, null, "text/plain", true));
+        assertEquals(
+            FileNameUtil.DEFAULT_BASE_FILE_NAME + ".txt",
+            FileNameUtil.getGoodNormalizedFileName(null, null, "text/plain", true)
+        );
     }
 
     @Test
     public void testGetGoodNormalizedFileNameNullNoMimeType() {
-        assertEquals("Untitled", FileNameUtil.getGoodNormalizedFileName(null, null, null, true));
+        assertEquals(
+            FileNameUtil.DEFAULT_BASE_FILE_NAME,
+            FileNameUtil.getGoodNormalizedFileName(null, null, null, true)
+        );
     }
 
     @Test
     public void testGetGoodNormalizedFileNameEmpty() {
-        assertEquals("Untitled.txt", FileNameUtil.getGoodNormalizedFileName("", null, "text/plain", true));
+        assertEquals(
+            FileNameUtil.DEFAULT_BASE_FILE_NAME + ".txt",
+            FileNameUtil.getGoodNormalizedFileName("", null, "text/plain", true)
+        );
     }
 
     @Test
     public void testGetGoodNormalizedFileNameBlank() {
-        assertEquals("Untitled.txt", FileNameUtil.getGoodNormalizedFileName("  ", null, "text/plain", true));
+        assertEquals(
+            FileNameUtil.DEFAULT_BASE_FILE_NAME + ".txt",
+            FileNameUtil.getGoodNormalizedFileName("  ", null, "text/plain", true)
+        );
     }
 
     @Test
@@ -79,7 +91,8 @@ public final class FileNameUtilTest {
     @Test
     public void test_checkFileName1A() {
         assertEquals(
-            FileNameUtil.FileNameCheckResult.DISCOURAGED_WHITESPACE_SEQUENCE, FileNameUtil.checkFileName("my  file.txt")
+            FileNameUtil.FileNameCheckResult.DISCOURAGED_WHITESPACE_SEQUENCE,
+            FileNameUtil.checkFileName("my  file.txt")
         );
     }
 
@@ -182,44 +195,46 @@ public final class FileNameUtilTest {
     @Test
     public void test_checkFileName7A() {
         assertEquals(
-            FileNameUtil.FileNameCheckResult.ILLEGAL_SPECIAL_WINDOWS_FILENAME, FileNameUtil.checkFileName("CON")
+            FileNameUtil.FileNameCheckResult.ILLEGAL_SPECIAL_WINDOWS_FILENAME,
+            FileNameUtil.checkFileName("CON")
         );
     }
 
     @Test
     public void test_checkFileName7B() {
         assertEquals(
-            FileNameUtil.FileNameCheckResult.ILLEGAL_SPECIAL_WINDOWS_FILENAME, FileNameUtil.checkFileName("CON.txt")
+            FileNameUtil.FileNameCheckResult.ILLEGAL_SPECIAL_WINDOWS_FILENAME,
+            FileNameUtil.checkFileName("CON.txt")
         );
     }
 
     @Test
     public void test_checkFileName7C() {
         assertEquals(
-            FileNameUtil.FileNameCheckResult.ILLEGAL_SPECIAL_WINDOWS_FILENAME, FileNameUtil.checkFileName("COM¹")
+            FileNameUtil.FileNameCheckResult.ILLEGAL_SPECIAL_WINDOWS_FILENAME,
+            FileNameUtil.checkFileName("COM¹")
         );
     }
 
     @Test
     public void test_checkFileName7D() {
         assertEquals(
-            FileNameUtil.FileNameCheckResult.ILLEGAL_SPECIAL_WINDOWS_FILENAME, FileNameUtil.checkFileName("COM¹.gif")
+            FileNameUtil.FileNameCheckResult.ILLEGAL_SPECIAL_WINDOWS_FILENAME,
+            FileNameUtil.checkFileName("COM¹.gif")
         );
     }
 
     @Test
     public void test_checkFileName7E() {
         assertEquals(
-            FileNameUtil.FileNameCheckResult.ILLEGAL_SPECIAL_WINDOWS_FILENAME, FileNameUtil.checkFileName("lpt3")
+            FileNameUtil.FileNameCheckResult.ILLEGAL_SPECIAL_WINDOWS_FILENAME,
+            FileNameUtil.checkFileName("lpt3")
         );
     }
 
     @Test
     public void test_checkFileName8A() {
-        assertEquals(
-            FileNameUtil.FileNameCheckResult.ILLEGAL_CHARACTERS,
-            FileNameUtil.checkFileName("my/file.txt")
-        );
+        assertEquals(FileNameUtil.FileNameCheckResult.ILLEGAL_CHARACTERS, FileNameUtil.checkFileName("my/file.txt"));
     }
 
     @Test
@@ -279,10 +294,7 @@ public final class FileNameUtilTest {
 
     @Test
     public void test_getGoodFileName3B() {
-        assertEquals(
-            "_my_-_file.txt",
-            FileNameUtil.getGoodFileName("<my>-\u0000file.txt.", null, "text/plain")
-        );
+        assertEquals("_my_-_file.txt", FileNameUtil.getGoodFileName("<my>-\u0000file.txt.", null, "text/plain"));
     }
 
     @Test
@@ -292,52 +304,76 @@ public final class FileNameUtilTest {
 
     @Test
     public void test_getGoodFileName5() {
-        assertEquals("Untitled.gif", FileNameUtil.getGoodFileName(".", null, "image/gif"));
+        assertEquals(
+            FileNameUtil.DEFAULT_BASE_FILE_NAME + ".gif",
+            FileNameUtil.getGoodFileName(".", null, "image/gif")
+        );
     }
 
     @Test
     public void test_getGoodFileName6A() {
-        assertEquals("Untitled.txt", FileNameUtil.getGoodFileName(null, null, "text/plain"));
+        assertEquals(
+            FileNameUtil.DEFAULT_BASE_FILE_NAME + ".txt",
+            FileNameUtil.getGoodFileName(null, null, "text/plain")
+        );
     }
 
     @Test
     public void test_getGoodFileName6B() {
-        assertEquals("Untitled.txt", FileNameUtil.getGoodFileName("", null, "text/plain"));
+        assertEquals(
+            FileNameUtil.DEFAULT_BASE_FILE_NAME + ".txt",
+            FileNameUtil.getGoodFileName("", null, "text/plain")
+        );
     }
 
     @Test
     public void test_getGoodFileName6C() {
-        assertEquals("Untitled.txt", FileNameUtil.getGoodFileName(" ", null, "text/plain"));
+        assertEquals(
+            FileNameUtil.DEFAULT_BASE_FILE_NAME + ".txt",
+            FileNameUtil.getGoodFileName(" ", null, "text/plain")
+        );
     }
 
     @Test
     public void test_getGoodFileName6D() {
-        assertEquals("Untitled.txt", FileNameUtil.getGoodFileName("\t\t   ", null, "text/plain"));
+        assertEquals(
+            FileNameUtil.DEFAULT_BASE_FILE_NAME + ".txt",
+            FileNameUtil.getGoodFileName("\t\t   ", null, "text/plain")
+        );
     }
 
     @Test
     public void test_getGoodFileName7A() {
-        assertEquals("Untitled", FileNameUtil.getGoodFileName("CON", null, null));
+        assertEquals(FileNameUtil.DEFAULT_BASE_FILE_NAME, FileNameUtil.getGoodFileName("CON", null, null));
     }
 
     @Test
     public void test_getGoodFileName7B() {
-        assertEquals("Untitled.txt", FileNameUtil.getGoodFileName("CON.txt", null, "text/plain"));
+        assertEquals(
+            FileNameUtil.DEFAULT_BASE_FILE_NAME + ".txt",
+            FileNameUtil.getGoodFileName("CON.txt", null, "text/plain")
+        );
     }
 
     @Test
     public void test_getGoodFileName7C() {
-        assertEquals("Untitled", FileNameUtil.getGoodFileName("COM¹", null, null));
+        assertEquals(FileNameUtil.DEFAULT_BASE_FILE_NAME, FileNameUtil.getGoodFileName("COM¹", null, null));
     }
 
     @Test
     public void test_getGoodFileName7D() {
-        assertEquals("Untitled.gif", FileNameUtil.getGoodFileName("COM¹.gif", null, "image/gif"));
+        assertEquals(
+            FileNameUtil.DEFAULT_BASE_FILE_NAME + ".gif",
+            FileNameUtil.getGoodFileName("COM¹.gif", null, "image/gif")
+        );
     }
 
     @Test
     public void test_getGoodFileName7E() {
-        assertEquals("Untitled", FileNameUtil.getGoodFileName("lpt", null, "application/octet-stream"));
+        assertEquals(
+            FileNameUtil.DEFAULT_BASE_FILE_NAME,
+            FileNameUtil.getGoodFileName("lpt", null, "application/octet-stream")
+        );
     }
 
     @Test

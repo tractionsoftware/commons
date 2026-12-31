@@ -65,6 +65,19 @@ final class LocalTempFileResource extends AbstractTempFileResource implements Te
     }
 
     @Override
+    protected final void doDeleteOnExit() {
+        try {
+            file.deleteOnExit();
+        }
+        catch (IllegalStateException e) {
+            // IllegalStateException is thrown if the host VM is already
+            // shutting down (it's "too late" at that time), so in that
+            // case, just delete the file.
+            delete();
+        }
+    }
+
+    @Override
     protected final void doSave() {
         // Nothing to do here.
     }

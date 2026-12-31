@@ -27,6 +27,11 @@ package com.tractionsoftware.commons.io;
  */
 public interface FileResourceType {
 
+    /**
+     * Returns true if this type of resource supports a "Content-Id".
+     *
+     * @return true if this type of resource supports a "Content-Id"; false otherwise.
+     */
     public boolean supportsContentId();
 
 }

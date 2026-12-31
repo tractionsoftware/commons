@@ -49,6 +49,8 @@ public abstract class AbstractTempFileResource extends FileMetadataBasedFileReso
 
     private final long sizeLimit;
 
+    private boolean closed = false;
+
     protected AbstractTempFileResource(MutableFileMetadata metadata) {
         this(metadata, -1L);
     }
@@ -80,6 +82,20 @@ public abstract class AbstractTempFileResource extends FileMetadataBasedFileReso
 
     @Override
     public final void close() throws IOException {
+        if (!closed) {
+            closed = true;
+            boolean success = false;
+            try {
+                doClose();
+                success = true;
+            }
+            finally {
+                onAfterClose(success);
+            }
+        }
+    }
+
+    protected final void doClose() throws IOException {
 
         RuntimeException firstError = null;
         try {
@@ -162,11 +178,13 @@ public abstract class AbstractTempFileResource extends FileMetadataBasedFileReso
         };
     }
 
+    @Nonnull
     @Override
     public final BufferedReader getReader(Charset charset) throws IOException {
         return IOUtil.getBufferedReader(getInputStream(), Objects.requireNonNullElseGet(charset, this::getCharset));
     }
 
+    @Nonnull
     @Override
     public final OutputStream getOutputStream() throws IOException {
         if (currentOutput == null) {
@@ -178,6 +196,7 @@ public abstract class AbstractTempFileResource extends FileMetadataBasedFileReso
         return currentOutput.get();
     }
 
+    @Nonnull
     @Override
     public final PrintWriter getUtf8PrintWriter() throws IOException {
         if (currentPrintWriter == null) {
@@ -207,6 +226,18 @@ public abstract class AbstractTempFileResource extends FileMetadataBasedFileReso
     }
 
     @Override
+    public final boolean deleteOnExit() {
+        try {
+            doDeleteOnExit();
+            return true;
+        }
+        catch (IOException e) {
+            LOGGER.warn("Failed to set up delete-on-exit for temporary file {}", this, e);
+            return false;
+        }
+    }
+
+    @Override
     public final void save() throws IOException {
         flush();
         closeOutputQuietly();
@@ -233,13 +264,44 @@ public abstract class AbstractTempFileResource extends FileMetadataBasedFileReso
     protected abstract void doDelete() throws IOException;
 
     /**
+     * Actually register the underlying resource for delete-on-exit.
+     *
+     * @throws IOException
+     *     if the operation was attempted but failed, but not when the operation was a no-op (e.g., if the underlying
+     *     resource does not exist, possibly because it has already been deleted).
+     */
+    protected abstract void doDeleteOnExit() throws IOException;
+
+    /**
      * This is for the implementation to apply whatever changes have now been committed to the {@link OutputStream}
      * created by {@link #createRawOutputStream()}.
      */
     protected abstract void onRealOutputStreamClosed();
 
+    /**
+     * Returns a {@link Resource} that can be used to track this {@link AbstractTempFileResource} for the purposes of
+     * creating an {@link InputStreamTracker} when an {@link InputStream} is required. It should represent anything that
+     * needs to be closed in association with the InputStreams.
+     *
+     * <p>
+     * This default implementation returns {@link ResourceUtil#alwaysOpenNoOpResource()}, because this implementation
+     * does not have any associated objects that need to be closed when InputStreams are being cleaned up. Subclasses
+     * that do have such resources should override this method as appropriate.
+     *
+     * @return a {@link Resource} that can be used to track this {@link AbstractTempFileResource}.
+     */
     protected Resource createTracker() {
-        return ResourceUtil.NO_OP_RESOURCE;
+        return ResourceUtil.alwaysOpenNoOpResource();
+    }
+
+    /**
+     * Invoked after {@link #doClose()} completes, successfully or unsuccessfully. This method must not throw an
+     * Exception.
+     *
+     * @param success
+     *     whether the close operation completed successfully (without throwing an Exception of some sort).
+     */
+    protected void onAfterClose(boolean success) {
     }
 
     private final InputStream createInputStream() throws IOException {
@@ -313,7 +375,7 @@ public abstract class AbstractTempFileResource extends FileMetadataBasedFileReso
 
     protected final boolean checkNoInputStreamQ() {
         if (hasAnyInputStreams()) {
-            LOGGER.warn("InputStream still for {} open.", this, alreadyReturned("OutputStream"));
+            LOGGER.warn("InputStream still open for {}.", this, alreadyReturned("InputStream"));
             return false;
         }
         return true;
@@ -321,7 +383,7 @@ public abstract class AbstractTempFileResource extends FileMetadataBasedFileReso
 
     protected final boolean checkNoOutputStreamQ() {
         if (currentOutput != null) {
-            LOGGER.warn("OutputStream still for {} open.", this, alreadyReturned("OutputStream"));
+            LOGGER.warn("OutputStream still open for {}.", this, alreadyReturned("OutputStream"));
             return false;
         }
         return true;
@@ -329,7 +391,7 @@ public abstract class AbstractTempFileResource extends FileMetadataBasedFileReso
 
     protected final boolean checkNoPrintWriterQ() {
         if (currentPrintWriter != null) {
-            LOGGER.warn("PrintWriter still for {} open.", this, alreadyReturned("PrintWriter"));
+            LOGGER.warn("PrintWriter still open for {}.", this, alreadyReturned("PrintWriter"));
             return false;
         }
         return true;

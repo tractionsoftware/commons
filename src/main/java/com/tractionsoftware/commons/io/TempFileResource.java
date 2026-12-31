@@ -34,13 +34,12 @@ import java.util.Objects;
  * A simple interface representing a temporary file, with support for reading, writing, moving, deleting, etc.
  *
  * <p>
- * TempFiles do not guarantee support for concurrent access to both an {@link InputStream} and an {@link OutputStream}
- * for the same instance; nor to concurrent access to two different objects that both provide read or write access to
- * the temp file's contents.
+ * TempFileResources do not guarantee support for concurrent access to both an {@link InputStream} and an
+ * {@link OutputStream} for the same instance; nor to concurrent access to two different objects that both provide read
+ * or write access to the temp file's contents.
  *
  * <p>
- * TempFiles, like other {@link FileResource}s, should be assumed to created only on demand contingent upon various
- * factors, and should never be shared across threads.
+ * Like other {@link FileResource}s, TempFileResources should never be shared by multiple threads.
  */
 public interface TempFileResource extends FileResource, Flushable, Closeable {
 
@@ -53,6 +52,28 @@ public interface TempFileResource extends FileResource, Flushable, Closeable {
     public static final URI URI_ERROR = URI.create(URI_SCHEME_PREFIX + URI_ID_ERROR);
 
     public static interface Factory {
+
+        /**
+         * Returns a {@link TempFileResource} for a newly created temporary file resource. Its metadata will be based on
+         * the given metadata, and its contents will be populated with the given {@link InputStream} supplier, if one is
+         * provided. Clients should use {@link TempFileResource#hadError()} to see whether the temporary file resource
+         * was successfully created.
+         *
+         * @param fileName
+         *     the logical file name to be associated with the temp file. This name will be used to create the base
+         *     {@link FileMetadata} to be
+         *     {@link TempFileResource#getMetadata() carried by the returned TempFileResource}.
+         * @param content
+         *     an optional supplier for the content of the temporary file.
+         * @param logger
+         *     an optional {@link Logger} to use for logging.
+         * @return a {@link TempFileResource} for a newly created temporary file resource.
+         * @throws NullPointerException
+         *     if the {@link FileMetadata} or {@link FileMetadata#getFilename() its file name} is null.
+         */
+        public default TempFileResource create(@Nonnull String fileName, @Nullable IOSupplier<? extends InputStream> content, @Nullable Logger logger) {
+            return create(SimpleMutableFileMetadata.createFromFileName(fileName), content, logger);
+        }
 
         /**
          * Returns a {@link TempFileResource} for a newly created temporary file resource. Its metadata will be based on
@@ -101,7 +122,6 @@ public interface TempFileResource extends FileResource, Flushable, Closeable {
         public final TempFileResource create(@Nonnull FileMetadata metadata, @Nullable IOSupplier<? extends InputStream> content, @Nullable Logger logger) {
 
             Objects.requireNonNull(metadata, "metadata");
-            Objects.requireNonNull(metadata.getFilename(), "file name from metadata");
 
             SimpleMutableFileMetadata updatedMetadata = SimpleMutableFileMetadata.createCopy(metadata);
 
@@ -176,19 +196,42 @@ public interface TempFileResource extends FileResource, Flushable, Closeable {
     }
 
     /**
-     * Deletes the underlying file associated with this TempFile, if it exists, and releases any resources (e.g.,
+     * Deletes the resource associated with this TempFile, if it exists. This includes releasing any resources (e.g.,
      * memory, disk space, or a row in a database) that it had been occupying. This method will first close any open
      * resources ({@link InputStream}s, {@link OutputStream}s, etc.) before attempting to delete the file, as though the
      * {@link #close()} method had been invoked.
      *
      * <p>
      * This method is idempotent, and will not return false or raise any unexpected exceptions if it is invoked multiple
-     * times for the same TempFile instance, or the same underlying resource.
+     * times for the same TempFileResource instance, or the same underlying resource.
+     *
+     * <p>
+     * Implementations may choose to try to register the underlying resource to be deleted on exit if they are unable to
+     * immediately delete the file. In that case, they must still return true.
      *
      * @return false if there was an error that prevented the deletion from being completed; true otherwise, including
      *     if the deletion was a no-op because the underlying resource has already been deleted.
      */
     public boolean delete();
+
+    /**
+     * Requests that the underlying file when the virtual machine terminates, as if by the {@link #delete()} method.
+     * Invoking this method to delete a TempFileResource that has already been deleted or has already been registered
+     * for deletion has no effect. Deletion will be attempted only for normal termination of the virtual machine, as
+     * defined by the Java Language Specification.
+     *
+     * <p>
+     * Once deletion has been requested, it is not possible to cancel the request. This method should therefore be used
+     * with care.
+     *
+     * <p>
+     * This method is idempotent, and will not return false or raise any unexpected exceptions if it is invoked multiple
+     * times for the same TempFileResource instance, or the same underlying resource.
+     *
+     * @return false if there was an error that prevented the deletion from being completed; true otherwise, including
+     *     if the deletion was a no-op because the underlying resource has already been deleted.
+     */
+    public boolean deleteOnExit();
 
     /**
      * Saves any changes that have been made to this temporary file's properties using the set* methods, or writing to
@@ -214,14 +257,15 @@ public interface TempFileResource extends FileResource, Flushable, Closeable {
      * populate it (e.g., with the contents of an upload or received email attachment).
      *
      * @return the error message, if any, associated with the attempt to create this temporary file, or to automatically
-     *     populate it (e.g., with the contents of an upload or received email attachment).
+     *     populate it (e.g., with the contents of an upload or received email attachment); null otherwise.
      */
+    @Nullable
     public abstract String getErrorMessage();
 
     /**
-     * Returns true if the attempt to create this TempFile failed.
+     * Returns true if the attempt to create this TempFileResource failed.
      *
-     * @return true if the attempt to create this TempFile failed.
+     * @return true if the attempt to create this TempFileResource failed.
      */
     public default boolean hadError() {
         if (getErrorMessage() == null) {
@@ -231,50 +275,52 @@ public interface TempFileResource extends FileResource, Flushable, Closeable {
     }
 
     /**
-     * Returns an {@link OutputStream} that allows the caller to write into the TempFile.
+     * Returns an {@link OutputStream} that allows the caller to write into the TempFileResource.
      *
      * <p>
      * Multiple invocations of this method will always return the same OutputStream until that stream is closed. This is
      * for the sake of convenience: if multiple methods need to write data to the OutputStream for a single TempFile,
-     * the TempFile can just be passed around. Contrast this with {@link #getInputStream()}, which must produce a new
-     * {@link InputStream} on each invocation.
+     * the TempFileResource can just be passed around. Contrast this with {@link #getInputStream()}, which must produce
+     * a new {@link InputStream} on each invocation.
      *
-     * @return an {@link OutputStream} that allows the caller to write into the TempFile.
+     * @return an {@link OutputStream} that allows the caller to write into the TempFileResource.
      * @throws IOException
      *     if one is raised while attempting to create the necessary {@link OutputStream}.
      * @throws IllegalStateException
      *     if another method has already been invoked that provides write access to the file (e.g., another call to
      *     {@code getOutputStream()}) and the resulting object has not been closed.
      */
+    @Nonnull
     public abstract OutputStream getOutputStream() throws IOException;
 
     /**
-     * Returns a {@link PrintWriter} that can be used to write UTF-8 text to this TempFile.
+     * Returns a {@link PrintWriter} that can be used to write UTF-8 text to this TempFileResource.
      *
      * <p>
      * Multiple invocations of this method will always return the same PrintWriter until that PrintWriter is closed.
      * This is for the sake of convenience, in case multiple methods need to write to the PrintWriter for a single
-     * TempFile.
+     * TempFileResource.
      *
-     * @return a {@link PrintWriter} that can be used to write UTF-8 text to this TempFile.
+     * @return a {@link PrintWriter} that can be used to write UTF-8 text to this TempFileResource.
      * @throws IOException
      *     if one is raised while attempting to create the necessary {@link OutputStream} for the {@link PrintWriter}.
      * @throws IllegalStateException
      *     if another method has already been invoked that provides write access to the file (e.g., another call to
      *     {@code getUtf8PrintWriter()}) and the resulting object has not been closed.
      */
+    @Nonnull
     public abstract PrintWriter getUtf8PrintWriter() throws IOException;
 
     /**
-     * This method must flush the {@link OutputStream}s, if any, associated with this TempFile.
+     * This method must flush the {@link OutputStream}s, if any, associated with this TempFileResource.
      */
     @Override
     public abstract void flush() throws IOException;
 
     /**
      * This method must close any open {@link InputStream} and {@link OutputStream}s associated with this TempFile, but
-     * must NOT prevent additional read and write access to this TempFile via methods such as {@link #getInputStream()}
-     * or {@link #getOutputStream()}.
+     * must NOT prevent additional read and write access to this TempFileResource via methods such as
+     * {@link #getInputStream()} or {@link #getOutputStream()}.
      */
     @Override
     public abstract void close() throws IOException;
@@ -288,11 +334,42 @@ public interface TempFileResource extends FileResource, Flushable, Closeable {
     }
 
     /**
-     * Returns false because all TempFile instances must represent files, not directories.
+     * Returns false because all TempFileResource instances must represent files, not directories.
      */
     @Override
     public default boolean isDirectory() {
         return false;
+    }
+
+    /**
+     * Returns a new {@link TempFileResource} referring to this instance's underlying temp file resource, but which will
+     * be deleted when its {@link TempFileResource#close()} method is invoked.
+     *
+     * @return a new {@link TempFileResource} referring to this instance's underlying temp file resource, but which will
+     *     be deleted when its {@link TempFileResource#close()} method is invoked.
+     */
+    public default TempFileResource deletingOnClose() {
+
+        return new ForwardingTempFileResource() {
+
+            @Nonnull
+            @Override
+            protected final TempFileResource delegate() {
+                return TempFileResource.this;
+            }
+
+            @Override
+            public final void close() throws IOException {
+                try {
+                    TempFileResource.this.close();
+                }
+                finally {
+                    TempFileResource.this.delete();
+                }
+            }
+
+        };
+
     }
 
 }

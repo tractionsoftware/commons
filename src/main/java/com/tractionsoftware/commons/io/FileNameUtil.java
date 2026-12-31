@@ -157,6 +157,11 @@ public final class FileNameUtil {
     public static final CharMatcher ILLEGAL_FILENAME_CHARACTERS = CharMatcher.javaIsoControl()
         .or(RESERVED_FILENAME_CHARACTERS);
 
+    public static final String SYSTEM_PROP_NAME_DEFAULT_BASE_FILE_NAME =
+        "com.tractionsoftware.commons.io.default_base_file_name";
+
+    public static final String DEFAULT_BASE_FILE_NAME = "Untitled";
+
     private static final IntPredicate INVALID_CODE_POINT = cp -> !Character.isValidCodePoint(cp);
 
     public static final IntPredicate ILLEGAL_FILENAME_CODEPOINTS = INVALID_CODE_POINT;
@@ -701,10 +706,10 @@ public final class FileNameUtil {
     }
 
     /**
-     * Returns a "good" file name for the given name. Attempts are made to remove or replace illegal portions of the
-     * name so that the result can be as close to the originally supplied version as possible, but as a last result, a
-     * default name will be used based on the given Content-Type specification, if any (generally "Untitled" followed by
-     * a suitable extension if one can be determined).
+     * Returns a "good" file name for the given name. This includes removing or replacing illegal portions of the name
+     * so that the result can be as close as possible to the originally supplied name; but as a last resort, a default
+     * name will be used based on the given Content-Type specification, if any (generally "Untitled" followed by a
+     * suitable extension if one can be determined).
      *
      * <p>
      * Specifically, the file name is guaranteed to be a valid name for a file stored in a file system, or in some other
@@ -849,7 +854,7 @@ public final class FileNameUtil {
     }
 
     private static final String getDefaultBaseFileName() {
-        return System.getProperty("com.tractionsoftware.commons.io.default_base_file_name", "Untitled");
+        return System.getProperty(SYSTEM_PROP_NAME_DEFAULT_BASE_FILE_NAME, DEFAULT_BASE_FILE_NAME);
     }
 
     private static final String getDefaultBaseFileName(@Nullable Supplier<String> getDefaultBaseName) {

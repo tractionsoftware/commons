@@ -21,7 +21,6 @@
 package com.tractionsoftware.commons.io;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -52,6 +51,37 @@ class LocalTempFileServiceDefaultFactoryTest {
             assertFalse(temp.hadError(), "Should not have an error");
             assertTrue(temp.exists());
             assertTrue(temp.isValid());
+            assertTrue(temp.delete());
+        }
+        finally {
+            temp.delete();
+        }
+    }
+
+    @Test
+    void create_deleteOnCloseVersionSameAsBase() {
+        TempFileResource temp = FACTORY.create(
+            metadata("empty.txt"), () -> new ByteArrayInputStream(new byte[] { ' ' }), null
+        );
+        try {
+            assertFalse(temp.hadError(), "Should not have an error");
+            assertTrue(temp.exists());
+            assertTrue(temp.isValid());
+            assertEquals(1, temp.getByteSize());
+            FileMetadata tempMetadata = temp.getMetadata();
+            try (TempFileResource deleteOnClose = temp.deletingOnClose()) {
+                assertFalse(deleteOnClose.hadError(), "Should not have an error");
+                assertTrue(deleteOnClose.exists());
+                assertTrue(deleteOnClose.isValid());
+                assertEquals(1, deleteOnClose.getByteSize());
+                FileMetadata deleteOnCloseMetadata = deleteOnClose.getMetadata();
+                assertEquals(tempMetadata, deleteOnCloseMetadata);
+            }
+            catch (IOException e) {
+                fail(e);
+            }
+            assertFalse(temp.exists(), "Should have been deleted-on-close.");
+            assertTrue(temp.delete());
         }
         finally {
             temp.delete();
@@ -184,7 +214,18 @@ class LocalTempFileServiceDefaultFactoryTest {
 
     @Test
     void create_nullMetadata_throws() {
-        assertThrows(NullPointerException.class, () -> FACTORY.create(null, null, null));
+        assertThrows(NullPointerException.class, () -> FACTORY.create((FileMetadata) null, null, null));
+    }
+
+    @Test
+    void create_nullFileName_givesDefaultBaseFileName() {
+        TempFileResource temp = FACTORY.create((String) null, null, null);
+        try {
+            assertEquals(FileNameUtil.DEFAULT_BASE_FILE_NAME, temp.getMetadata().getFilename());
+        }
+        finally {
+            temp.delete();
+        }
     }
 
 }

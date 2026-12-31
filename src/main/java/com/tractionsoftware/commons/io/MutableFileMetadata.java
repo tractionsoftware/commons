@@ -97,13 +97,13 @@ public interface MutableFileMetadata extends FileMetadata {
      *
      * @param contentType
      *     the {@link MediaType} representing the "Content-Type" to be used for the file if one is known or can be
-     *     determined for this FileMetadata; null otherwise.
+     *     determined for this FileMetadata.
      * @throws UnsupportedOperationException
      *     if the "Content-Type" is considered a read-only property for this FileMetadata.
      * @throws IllegalArgumentException
      *     if the given value is considered an invalid "Content-Type" for this FileMetadata.
      */
-    public default void setContentType(MediaType contentType) {
+    public default void setContentType(@Nullable MediaType contentType) {
         setContentType(Objects.toString(contentType, null));
     }
 
@@ -208,11 +208,10 @@ public interface MutableFileMetadata extends FileMetadata {
 
     /**
      * Modifies the file name as necessary to make it "valid" and minimally normalized. This default implementation
-     * delegates to {@link FileNameUtil#getGoodFileName(String, java.util.function.Supplier, String)} to
-     * transform the {@link #getFilename() current file name}, passing the
-     * {@link #getContentType() currently set Content-Type} and not requesting that a file extension be added to an
-     * otherwise valid file name, and using {@link #setFilename(String)} to apply the result. It should be adequate for
-     * all implementations.
+     * delegates to {@link FileNameUtil#getGoodFileName(String, java.util.function.Supplier, String)} to transform the
+     * {@link #getFilename() current file name}, passing the {@link #getContentType() currently set Content-Type} and
+     * not requesting that a file extension be added to an otherwise valid file name, and using
+     * {@link #setFilename(String)} to apply the result. It should be adequate for all implementations.
      *
      * @param getDefaultBaseName
      *     an optional provider for the base of the default file name (without the extension).
@@ -226,14 +225,13 @@ public interface MutableFileMetadata extends FileMetadata {
      *
      * <p>
      * This default implementation determines the new file name that incorporates the new file name extension, using
-     * {@link FileNameUtil#getGoodFileName(String, Supplier, String)} to ensure the result will be valid, and
-     * using {@link #setFilename(String)} to update the file name accordingly. It should be suitable for all
-     * implementations.
+     * {@link FileNameUtil#getGoodFileName(String, Supplier, String)} to ensure the result will be valid, and using
+     * {@link #setFilename(String)} to update the file name accordingly. It should be suitable for all implementations.
      *
      * @param ext
-     *     the new extension, or a blank or null String to remove the extension.
+     *     the new extension; or a blank or null String to remove the extension.
      */
-    public default void setExtension(String ext) {
+    public default void setExtension(@Nullable String ext) {
         String namePart = FileNameUtil.stripExtension(getFilename());
         if (StringUtils.isBlank(ext)) {
             // Remove the extension.
@@ -249,6 +247,21 @@ public interface MutableFileMetadata extends FileMetadata {
         }
     }
 
+    /**
+     * Sets any missing mutable metadata on this MutableFileData instance by copying the corresponding values from the
+     * given {@link FileMetadata}.
+     *
+     * @param metadata
+     *     the {@link FileMetadata} from which any missing metadata values will be copied.
+     */
     public void setMissingMutableMetadata(FileMetadata metadata);
+
+    /**
+     * Sets the error message for this instance.
+     *
+     * @param errorMessage
+     *     the error message to apply. Pass null to clear the error message.
+     */
+    public void setErrorMessage(String errorMessage);
 
 }

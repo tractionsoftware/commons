@@ -29,8 +29,8 @@ import java.util.Collection;
  * returns the GetPutProperty being decorated.
  *
  * <p>
- * Methods that offer basic GetPutProperty functionality, such as {@link #getProperty(String)}, {@link
- * #putProperty(String, String)} and {@link #getName()}, defer directly the corresponding method of the backing
+ * Methods that offer basic GetPutProperty functionality, such as {@link #getProperty(String)},
+ * {@link #putProperty(String, String)} and {@link #getName()}, defer directly the corresponding method of the backing
  * GetPutProperty.
  *
  * <p>
@@ -108,8 +108,8 @@ public abstract class ForwardingGetPutProperty extends ForwardingGetProperty imp
     }
 
     @Override
-    public void putProperties(GetProperty source, Collection<?> exceptions) {
-        delegate().putProperties(source, exceptions);
+    public void putAllPropertiesExcept(GetProperty source, Collection<?> exceptions) {
+        delegate().putAllPropertiesExcept(source, exceptions);
     }
 
     @Override

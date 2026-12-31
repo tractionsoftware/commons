@@ -31,8 +31,8 @@ import java.net.URI;
 import java.util.Date;
 
 /**
- * A base {@link FileResource} implementation for implementing the decorator pattern. The {@link #delegate()} method returns
- * the FileInfo being decorated.
+ * A base {@link FileResource} implementation for implementing the decorator pattern. The {@link #delegate()} method
+ * returns the FileResource being decorated.
  *
  * @author Dave Shepperton
  */

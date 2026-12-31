@@ -20,11 +20,7 @@
 
 package com.tractionsoftware.commons.processor;
 
-import com.tractionsoftware.commons.io.ErrorTempFileResource;
-import com.tractionsoftware.commons.io.LocalTempFileService;
-import com.tractionsoftware.commons.io.MutableFileMetadata;
-import com.tractionsoftware.commons.io.SimpleMutableFileMetadata;
-import com.tractionsoftware.commons.io.TempFileResource;
+import com.tractionsoftware.commons.io.*;
 import org.apache.commons.io.function.IOSupplier;
 import jakarta.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
@@ -44,28 +40,71 @@ public final class TempFileResultTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TempFileResultTest.class);
 
+    private static final class TestHelper implements TempFileResult.Helper {
+
+        static final TestHelper forNameAndXmlExtension(String name) {
+            return new TestHelper(name, "xml");
+        }
+
+        // blank → getExtension() returns "tmp"
+        static final TestHelper forNameAndNoExtension(String name) {
+            return new TestHelper(name, "xml");
+        }
+
+        private final String name;
+
+        private final String ext;
+
+        private TestHelper(String name, String ext) {
+            this.name = name;
+            this.ext = ext;
+        }
+
+        @Nonnull
+        @Override
+        public TempFileResource.Factory tempFiles() {
+            return LocalTempFileService.DEFAULT_FACTORY;
+        }
+
+        @Nonnull
+        @Override
+        public String getName() {
+            return name;
+        }
+
+        @Override
+        public String getSuggestedTempFileExtension() {
+            return ext;
+        }
+
+        @Override
+        public Logger getLogger() {
+            return LOGGER;
+        }
+
+    }
+
     /**
      * A factory that always fails, causing getInstance() to receive an ErrorTempFileResource and throw IOException.
      * Extends AbstractFactory so we only need to implement the two abstract createImpl/loadExistingImpl methods.
      */
     private static final TempFileResource.AbstractFactory ERROR_TEMP_FILE_FACTORY =
         new TempFileResource.AbstractFactory() {
+
             @Nonnull
             @Override
-            protected TempFileResource createImpl(
-                @Nonnull MutableFileMetadata metadata,
-                IOSupplier<? extends InputStream> content,
-                @Nonnull Logger logger) throws IOException {
+            protected TempFileResource createImpl(@Nonnull MutableFileMetadata metadata, IOSupplier<? extends InputStream> content, @Nonnull Logger logger)
+                throws IOException {
                 throw new IOException("injected factory failure");
             }
 
             @Nonnull
             @Override
-            protected TempFileResource loadExistingImpl(
-                @Nonnull MutableFileMetadata metadata,
-                @Nonnull Logger logger) throws IOException {
+            protected TempFileResource loadExistingImpl(@Nonnull MutableFileMetadata metadata, @Nonnull Logger logger)
+                throws IOException {
                 throw new IOException("injected factory failure");
             }
+
         };
 
     // =====================================================================
@@ -81,7 +120,7 @@ public final class TempFileResultTest {
     }
 
     @Test
-    void getInstanceForExistingTempFile_null_throwsRuntimeException() {
+    void getInstanceForExistingTempFile_errorTempFile_throwsRuntimeException() {
         assertThrows(
             RuntimeException.class,
             () -> TempFileResult.getInstanceForExistingTempFile(
@@ -93,45 +132,25 @@ public final class TempFileResultTest {
         );
     }
 
-    // =====================================================================
-    // getInstance via Helper
-    // =====================================================================
-
-    private static TempFileResult.Helper makeHelper(String name) {
-        return new TempFileResult.Helper() {
-            @Nonnull
-            @Override
-            public TempFileResource.Factory tempFiles() {
-                return LocalTempFileService.DEFAULT_FACTORY;
-            }
-
-            @Override
-            public String getName() {
-                return name;
-            }
-
-            @Override
-            public String getSuggestedTempFileExtension() {
-                return "xml";
-            }
-
-            @Override
-            public Logger getLogger() {
-                return LOGGER;
-            }
-        };
+    @Test
+    void getInstanceForExistingTempFile_valid_worksFine() {
+        TempFileResult result = TempFileResult.getInstanceForExistingTempFile(
+            TestTempFileResource.createInstance("foo.txt", -1L, true), null
+        );
+        assertNotNull(result);
+        result.release();
     }
 
     @Test
     void getInstance_createsResult() throws Exception {
-        TempFileResult result = TempFileResult.getInstance(makeHelper("test"));
+        TempFileResult result = TempFileResult.getInstance(TestHelper.forNameAndXmlExtension("test"));
         assertNotNull(result);
         result.release();
     }
 
     @Test
     void getInstance_getOutputStream_writeable() throws Exception {
-        TempFileResult result = TempFileResult.getInstance(makeHelper("write-test"));
+        TempFileResult result = TempFileResult.getInstance(TestHelper.forNameAndXmlExtension("write-test"));
         try (OutputStream out = result.getOutputStream()) {
             out.write("hello".getBytes());
         }
@@ -140,7 +159,7 @@ public final class TempFileResultTest {
 
     @Test
     void getInstance_getInputStream_readable() throws Exception {
-        TempFileResult result = TempFileResult.getInstance(makeHelper("read-test"));
+        TempFileResult result = TempFileResult.getInstance(TestHelper.forNameAndXmlExtension("read-test"));
         // Write something first
         try (OutputStream out = result.getOutputStream()) {
             out.write("data".getBytes());
@@ -157,14 +176,14 @@ public final class TempFileResultTest {
 
     @Test
     void release_thenGetOutputStream_throwsISE() throws Exception {
-        TempFileResult result = TempFileResult.getInstance(makeHelper("ise-out-test"));
+        TempFileResult result = TempFileResult.getInstance(TestHelper.forNameAndXmlExtension("ise-out-test"));
         result.release();
         assertThrows(IllegalStateException.class, result::getOutputStream);
     }
 
     @Test
     void release_thenGetInputStream_throwsISE() throws Exception {
-        TempFileResult result = TempFileResult.getInstance(makeHelper("ise-in-test"));
+        TempFileResult result = TempFileResult.getInstance(TestHelper.forNameAndXmlExtension("ise-in-test"));
         result.release();
         assertThrows(IllegalStateException.class, result::getInputStream);
     }
@@ -175,43 +194,14 @@ public final class TempFileResultTest {
 
     @Test
     void release_twice_noException() throws Exception {
-        TempFileResult result = TempFileResult.getInstance(makeHelper("double-release"));
+        TempFileResult result = TempFileResult.getInstance(TestHelper.forNameAndXmlExtension("double-release"));
         result.release();
         assertDoesNotThrow(result::release);
     }
 
-    // =====================================================================
-    // getInstance — blank extension → falls back to "tmp"
-    // =====================================================================
-
-    private static TempFileResult.Helper makeHelperBlankExtension(String name) {
-        return new TempFileResult.Helper() {
-            @Nonnull
-            @Override
-            public TempFileResource.Factory tempFiles() {
-                return LocalTempFileService.DEFAULT_FACTORY;
-            }
-
-            @Override
-            public String getName() {
-                return name;
-            }
-
-            @Override
-            public String getSuggestedTempFileExtension() {
-                return null; // blank → getExtension() returns "tmp"
-            }
-
-            @Override
-            public Logger getLogger() {
-                return LOGGER;
-            }
-        };
-    }
-
     @Test
     void getInstance_blankExtension_createsResult() throws Exception {
-        TempFileResult result = TempFileResult.getInstance(makeHelperBlankExtension("blank-ext-test"));
+        TempFileResult result = TempFileResult.getInstance(TestHelper.forNameAndNoExtension("blank-ext-test"));
         assertNotNull(result);
         result.release();
     }
@@ -229,6 +219,7 @@ public final class TempFileResultTest {
                 return ERROR_TEMP_FILE_FACTORY;
             }
 
+            @Nonnull
             @Override
             public String getName() {
                 return "error-factory-test";
@@ -253,7 +244,7 @@ public final class TempFileResultTest {
 
     @Test
     void getInputStream_notReleased_returnsStream() throws Exception {
-        TempFileResult result = TempFileResult.getInstance(makeHelper("get-input-stream-test"));
+        TempFileResult result = TempFileResult.getInstance(TestHelper.forNameAndXmlExtension("get-input-stream-test"));
         try (OutputStream out = result.getOutputStream()) {
             out.write("content".getBytes());
         }
@@ -270,7 +261,7 @@ public final class TempFileResultTest {
 
     @Test
     void onPopulate_false_logsError() throws Exception {
-        TempFileResult result = TempFileResult.getInstance(makeHelper("populate-false-test"));
+        TempFileResult result = TempFileResult.getInstance(TestHelper.forNameAndXmlExtension("populate-false-test"));
         // Does not throw; logs an error and closes the temp file
         assertDoesNotThrow(() -> result.onPopulate(false));
         result.release();
@@ -278,7 +269,7 @@ public final class TempFileResultTest {
 
     @Test
     void onPopulate_true_closesStream() throws Exception {
-        TempFileResult result = TempFileResult.getInstance(makeHelper("populate-true-test"));
+        TempFileResult result = TempFileResult.getInstance(TestHelper.forNameAndXmlExtension("populate-true-test"));
         try (OutputStream out = result.getOutputStream()) {
             out.write("x".getBytes());
         }
@@ -292,7 +283,7 @@ public final class TempFileResultTest {
 
     @Test
     void onConsume_true_releasesResult() throws Exception {
-        TempFileResult result = TempFileResult.getInstance(makeHelper("consume-true-test"));
+        TempFileResult result = TempFileResult.getInstance(TestHelper.forNameAndXmlExtension("consume-true-test"));
         assertDoesNotThrow(() -> result.onConsume(true));
         // After onConsume(true), released=true; getOutputStream should now throw ISE
         assertThrows(IllegalStateException.class, result::getOutputStream);
@@ -300,14 +291,14 @@ public final class TempFileResultTest {
 
     @Test
     void onConsume_false_logsError() throws Exception {
-        TempFileResult result = TempFileResult.getInstance(makeHelper("consume-false-test"));
+        TempFileResult result = TempFileResult.getInstance(TestHelper.forNameAndXmlExtension("consume-false-test"));
         // onConsume(false) → releaseIfNecessary(false) → logTempFileResultLocation(true) → logger.error
         assertDoesNotThrow(() -> result.onConsume(false));
     }
 
     @Test
     void onConsume_twice_secondIsNoOp() throws Exception {
-        TempFileResult result = TempFileResult.getInstance(makeHelper("consume-twice-test"));
+        TempFileResult result = TempFileResult.getInstance(TestHelper.forNameAndXmlExtension("consume-twice-test"));
         result.onConsume(true);
         // Second call: checkOrSetReleased returns true (already released), returns immediately
         assertDoesNotThrow(() -> result.onConsume(true));

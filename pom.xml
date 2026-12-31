@@ -7,7 +7,7 @@
 
     <groupId>com.tractionsoftware.commons</groupId>
     <artifactId>tractionsoftware-commons</artifactId>
-    <version>4.0.1-SNAPSHOT</version>
+    <version>4.1.0-snapshot</version>
     <name>Traction Software Commons</name>
     <inceptionYear>2016</inceptionYear>
     <description>
@@ -26,7 +26,6 @@
             </roles>
         </developer>
     </developers>
-
 
     <properties>
         <maven.compiler.source>27</maven.compiler.source>

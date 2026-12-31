@@ -20,6 +20,7 @@
 
 package com.tractionsoftware.commons.io;
 
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Suppliers;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
@@ -53,7 +54,7 @@ import java.util.function.Supplier;
  *
  * @author Andy Keller, Dave Shepperton
  */
-public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexProperty {
+public final class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexProperty {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SimpleMutableFileMetadata.class);
 
@@ -166,16 +167,16 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
     );
 
     /**
-     * Creates a new FileData by copying properties of the given {@link FileResource}. If it is a {@link FileMetadata},
-     * this method defers to {@link FileMetadata#mutableCopy()}. Otherwise, it copies properties in a straightforward
-     * way.
+     * Creates a new FileMetadata by copying properties of the given {@link FileResource}. If it is a
+     * {@link FileMetadata}, this method defers to {@link FileMetadata#mutableCopy()}. Otherwise, it copies properties
+     * in a straightforward way.
      *
      * @param fileResource
      *     the {@link FileResource} whose properties should be used to create a {@link SimpleMutableFileMetadata}.
-     * @return a new FileData representing the properties of the given {@link FileResource}.
+     * @return a new FileMetadata representing the properties of the given {@link FileResource}.
      */
     @Nonnull
-    public static final SimpleMutableFileMetadata createCopyFromFileInfo(@Nonnull FileResource fileResource) {
+    public static final SimpleMutableFileMetadata createCopyFromFileResource(@Nonnull FileResource fileResource) {
         Objects.requireNonNull(fileResource, "file resource");
         SimpleMutableFileMetadata metadata = new SimpleMutableFileMetadata();
         fileResource.getMetadata().copyTo(metadata);
@@ -183,9 +184,9 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
     }
 
     @Nonnull
-    public static final SimpleMutableFileMetadata createForIconFileInfo(@Nonnull IconFileResource iconFile) {
+    public static final SimpleMutableFileMetadata createForIconFileResource(@Nonnull IconFileResource iconFile) {
         Objects.requireNonNull(iconFile, "icon file");
-        SimpleMutableFileMetadata ret = createCopyFromFileInfo(iconFile);
+        SimpleMutableFileMetadata ret = createCopyFromFileResource(iconFile);
         ret.setDisplayName(iconFile.getDisplayName());
         GetPutProperty props = ret.asGetPutProperty(iconFile);
         props.getProperty(PROP_NAME_FORMATTED_SIZE);
@@ -300,13 +301,15 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
 
     }
 
-    private final class ReadOnlyView implements FileMetadata {
+    private final class ReadOnlyView extends ForwardingFileMetadata {
 
         @Override
         public final boolean equals(Object other) {
-            if (other instanceof ReadOnlyView otherReadOnly &&
-                SimpleMutableFileMetadata.this == otherReadOnly.container()) {
-                return true;
+            if (other instanceof ReadOnlyView otherReadOnly) {
+                other = otherReadOnly.container();
+            }
+            if (other instanceof SimpleMutableFileMetadata otherMutable) {
+                return SimpleMutableFileMetadata.this.equals(otherMutable);
             }
             return false;
         }
@@ -322,62 +325,10 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
             return "Read-only:{" + SimpleMutableFileMetadata.this + "}";
         }
 
-        @Nullable
+        @Nonnull
         @Override
-        public final String getFilename() {
-            return SimpleMutableFileMetadata.this.getFilename();
-        }
-
-        @Nullable
-        @Override
-        public final URI getURI() {
-            return SimpleMutableFileMetadata.this.getURI();
-        }
-
-        @Nullable
-        @Override
-        public final String getDescription() {
-            return SimpleMutableFileMetadata.this.getDescription();
-        }
-
-        @Nullable
-        @Override
-        public final String getContentType() {
-            return SimpleMutableFileMetadata.this.getContentType();
-        }
-
-        @Override
-        public final int getNumber() {
-            return SimpleMutableFileMetadata.this.getNumber();
-        }
-
-        @Override
-        public final boolean isReferenceToPersistedFile() {
-            return SimpleMutableFileMetadata.this.isReferenceToPersistedFile();
-        }
-
-        @Nullable
-        @Override
-        public final String getContentId() {
-            return SimpleMutableFileMetadata.this.getContentId();
-        }
-
-        @Nullable
-        @Override
-        public final String getContentLocation() {
-            return SimpleMutableFileMetadata.this.getContentLocation();
-        }
-
-        @Nullable
-        @Override
-        public final String getContentBase() {
-            return SimpleMutableFileMetadata.this.getContentBase();
-        }
-
-        @Nullable
-        @Override
-        public final FileResourceType getResourceType() {
-            return SimpleMutableFileMetadata.this.getResourceType();
+        protected FileMetadata delegate() {
+            return SimpleMutableFileMetadata.this;
         }
 
         @Nonnull
@@ -397,7 +348,7 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
         @Nonnull
         @Override
         public final String toString() {
-            return "LoadSaveProperties for FileData:{" + SimpleMutableFileMetadata.this + "}";
+            return "LoadSaveProperties for FileMetadata:{" + SimpleMutableFileMetadata.this + "}";
         }
 
         @Override
@@ -491,7 +442,7 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
                 break;
 
             default:
-                SimpleMutableFileMetadata.this.getExtendedProperties().put(name, value);
+                SimpleMutableFileMetadata.this.extendedProperties().put(name, value);
                 break;
 
             }
@@ -508,7 +459,7 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
         @Nonnull
         @Override
         public final String toString() {
-            return "BaseGetPutProperty for FileData:{" + SimpleMutableFileMetadata.this + "}";
+            return "BaseGetPutProperty for FileMetadata:{" + SimpleMutableFileMetadata.this + "}";
         }
 
         @Override
@@ -572,30 +523,30 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
     }
 
     /**
-     * A {@link GetPutProperty} implementation backed by a combination of the enclosing FileData instance and a
+     * A {@link GetPutProperty} implementation backed by a combination of the enclosing FileMetadata instance and a
      * {@link FileResource} supplied to allow extended properties to be filled in and retrieved on-demand for read-only
      * access.
      */
     private final class ExtendedGetPutProperty implements GetPutProperty {
 
-        private final Supplier<? extends FileResource> getFileInfo;
+        private final Supplier<? extends FileResource> getFileResource;
 
         private final Supplier<Icon> icon = Suppliers.memoize(this::loadIcon);
 
         private final Supplier<String> iconUrl = Suppliers.memoize(this::loadIconUrl);
 
-        private Dimensions<Integer> imageDimensions = null;
+        private final Supplier<Dimensions<Integer>> imageDimensions = Suppliers.memoize(this::loadImageDimensions);
 
         private long byteSize = Long.MIN_VALUE;
 
-        private ExtendedGetPutProperty(Supplier<? extends FileResource> getFileInfo) {
-            this.getFileInfo = getFileInfo;
+        private ExtendedGetPutProperty(Supplier<? extends FileResource> getFileResource) {
+            this.getFileResource = getFileResource;
         }
 
         @Nonnull
         @Override
         public final String toString() {
-            return "ExtendedGetPutProperty for FileData:{" + SimpleMutableFileMetadata.this + "}";
+            return "ExtendedGetPutProperty for FileMetadata:{" + SimpleMutableFileMetadata.this + "}";
         }
 
         @Override
@@ -607,11 +558,11 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
                      PROP_NAME_ERROR, PROP_NAME_EXTENSION -> null;
                 case PROP_NAME_IMAGE ->
                     NativeTypeConversion.booleanToString(SimpleMutableFileMetadata.this.appearsToBeImage());
-                case PROP_NAME_FORMATTED_SIZE, PROP_NAME_BYTESIZE, PROP_NAME_ICON_URL, PROP_NAME_ICON_WIDTH,
-                     PROP_NAME_ICON_HEIGHT,
-                     PROP_NAME_IMAGE_WIDTH,
-                     PROP_NAME_IMAGE_HEIGHT -> SimpleMutableFileMetadata.this.getExtendedProperties()
-                    .computeIfAbsent(name, this::computeExtendedProperty);
+                case PROP_NAME_FORMATTED_SIZE, PROP_NAME_BYTESIZE,
+                     PROP_NAME_ICON_URL, PROP_NAME_ICON_WIDTH, PROP_NAME_ICON_HEIGHT,
+                     PROP_NAME_IMAGE_WIDTH, PROP_NAME_IMAGE_HEIGHT ->
+                    SimpleMutableFileMetadata.this.extendedProperties()
+                        .computeIfAbsent(name, this::computeExtendedProperty);
                 case null -> null;
                 default -> getOtherExtendedProperty(name);
             };
@@ -629,13 +580,13 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
                  PROP_NAME_IMAGE_WIDTH, PROP_NAME_IMAGE_HEIGHT ->
                 // not supported
                 LOGGER.warn(
-                    "SimpleMutableFileMetadata::putProperty does not support setting the {} property.",
+                    "ExtendedGetPutProperty::putProperty does not support setting the {} property.",
                     name,
                     new UnsupportedOperationException()
                 );
             case null -> {
             }
-            default -> SimpleMutableFileMetadata.this.getExtendedProperties().put(name, value);
+            default -> SimpleMutableFileMetadata.this.extendedProperties().put(name, value);
             }
         }
 
@@ -649,10 +600,7 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
             if (SimpleMutableFileMetadata.this.extendedProperties == null) {
                 return base;
             }
-            return Sets.union(
-                base,
-                Collections.unmodifiableSet(SimpleMutableFileMetadata.this.extendedProperties.keySet())
-            );
+            return Sets.union(base, SimpleMutableFileMetadata.this.extendedProperties.keySet());
         }
 
         private final String getOtherExtendedProperty(String name) {
@@ -669,14 +617,14 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
                 case PROP_NAME_ICON_URL -> iconUrl.get();
                 case PROP_NAME_ICON_WIDTH -> Integer.toString(icon.get().getWidth());
                 case PROP_NAME_ICON_HEIGHT -> Integer.toString(icon.get().getHeight());
-                case PROP_NAME_IMAGE_WIDTH -> imageDimensions().getWidth().toString();
-                case PROP_NAME_IMAGE_HEIGHT -> imageDimensions().getHeight().toString();
+                case PROP_NAME_IMAGE_WIDTH -> imageDimensions.get().getWidth().toString();
+                case PROP_NAME_IMAGE_HEIGHT -> imageDimensions.get().getHeight().toString();
                 default -> "";
             };
         }
 
         private final Icon loadIcon() {
-            return FileIconService.get().getIcon(getFileInfo.get());
+            return FileIconService.get().getIcon(getFileResource.get());
         }
 
         private final String loadIconUrl() {
@@ -688,30 +636,26 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
         }
 
         /**
-         * Retrieves the {@link Dimensions} of the underlying image file, if the file appears to be an image and its
+         * Loads the {@link Dimensions} of the underlying image file, if the file appears to be an image and its
          * dimensions can be retrieved.
          *
          * @return the {@link Dimensions} of the underlying image file, if the file appears to be an image and its
          *     dimensions can be retrieved;
          *     {@link Dimensions#getInvalidInstanceInPixels() an invalid Dimensions instance} otherwise.
          */
-        private final Dimensions<Integer> imageDimensions() {
-            if (imageDimensions == null) {
-                if (SimpleMutableFileMetadata.this.appearsToBeImage()) {
-                    this.imageDimensions = Objects.requireNonNullElseGet(
-                        readImageDimensions(), Dimensions::getInvalidInstanceInPixels
-                    );
-                }
-                else {
-                    this.imageDimensions = Dimensions.getInvalidInstanceInPixels();
-                }
+        @Nonnull
+        private final Dimensions<Integer> loadImageDimensions() {
+            if (SimpleMutableFileMetadata.this.appearsToBeImage()) {
+                return Objects.requireNonNullElseGet(
+                    readImageDimensions(), Dimensions::getInvalidInstanceInPixels
+                );
             }
-            return imageDimensions;
+            return Dimensions.getInvalidInstanceInPixels();
         }
 
         @Nullable
         private final Dimensions<Integer> readImageDimensions() {
-            FileResource fileResource = getFileInfo.get();
+            FileResource fileResource = getFileResource.get();
             if (fileResource == null) {
                 return null;
             }
@@ -727,7 +671,7 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
 
         private final long byteSize() {
             if (byteSize == Long.MIN_VALUE) {
-                FileResource fileResource = getFileInfo.get();
+                FileResource fileResource = getFileResource.get();
                 if (fileResource == null) {
                     byteSize = 0;
                 }
@@ -811,7 +755,7 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
     private HashMap<String,String> extendedProperties = null;
 
     /**
-     * Constructs a new FileData.
+     * Constructs a new FileMetadata.
      */
     public SimpleMutableFileMetadata() {
     }
@@ -824,10 +768,14 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
 
     @Override
     public final boolean equals(Object other) {
-        if (!(other instanceof SimpleMutableFileMetadata otherMetadata)) {
-            return false;
+        if (other instanceof ReadOnlyView readOnly) {
+            other = readOnly.container();
         }
-        if (Objects.equals(getURI(), otherMetadata.getURI())) {
+        if (this == other) {
+            return true;
+        }
+        if (other instanceof SimpleMutableFileMetadata otherMetadata &&
+            Objects.equals(getURI(), otherMetadata.getURI())) {
             return true;
         }
         return false;
@@ -838,33 +786,33 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
         return Objects.hash(getURI());
     }
 
-    public final boolean isSameFileData(SimpleMutableFileMetadata metadata) {
-        if (metadata == null) {
+    /**
+     * Returns true if the given SimpleMutableFileMetadata instance has <em>all</em> the same properties as this
+     * instance.
+     *
+     * @param other
+     *     the SimpleMutableFileMetadata to compare.
+     * @return true if the given SimpleMutableFileMetadata instance has <em>all</em> the same properties as this
+     *     instance; false otherwise, including if the other instance is null.
+     */
+    public final boolean hasAllIdenticalProperties(@Nullable SimpleMutableFileMetadata other) {
+        if (other == null) {
             return false;
         }
-        if (Objects.equals(fileName, metadata.fileName) &&
-            Objects.equals(uri, metadata.uri) &&
-            Objects.equals(description, metadata.description) &&
-            Objects.equals(this.contentType, metadata.contentType) &&
-            (number == metadata.number) &&
-            (isReferenceToPersistedFile == metadata.isReferenceToPersistedFile) &&
-            Objects.equals(contentId, metadata.contentId) &&
-            Objects.equals(contentLocation, metadata.contentLocation) &&
-            Objects.equals(contentBase, metadata.contentBase) &&
-            Objects.equals(errorMessage, metadata.errorMessage) &&
-            Objects.equals(extendedProperties, metadata.extendedProperties)) {
+        if (Objects.equals(fileName, other.fileName) &&
+            Objects.equals(uri, other.uri) &&
+            Objects.equals(description, other.description) &&
+            Objects.equals(contentType, other.contentType) &&
+            (number == other.number) &&
+            (isReferenceToPersistedFile == other.isReferenceToPersistedFile) &&
+            Objects.equals(contentId, other.contentId) &&
+            Objects.equals(contentLocation, other.contentLocation) &&
+            Objects.equals(contentBase, other.contentBase) &&
+            Objects.equals(errorMessage, other.errorMessage) &&
+            Objects.equals(extendedProperties, other.extendedProperties)) {
             return true;
         }
         return false;
-    }
-
-    @Nullable
-    public final String getDisplayName() {
-        return Objects.toString(displayName, getFilename());
-    }
-
-    public final void setDisplayName(@Nullable String displayName) {
-        this.displayName = displayName;
     }
 
     @Nullable
@@ -873,31 +821,16 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
         return fileName;
     }
 
-    @Override
-    public final void setFilename(@Nullable String fileName) {
-        this.fileName = fileName;
-    }
-
     @Nullable
     @Override
     public final URI getURI() {
         return uri;
     }
 
-    @Override
-    public final void setURI(@Nullable URI uri) {
-        this.uri = uri;
-    }
-
     @Nullable
     @Override
     public final String getDescription() {
         return description;
-    }
-
-    @Override
-    public final void setDescription(@Nullable String description) {
-        this.description = description;
     }
 
     @Nullable
@@ -907,18 +840,156 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
     }
 
     @Override
-    public final void setContentType(@Nullable String contentType) {
-        this.contentType = contentType;
-    }
-
-    @Override
     public final int getNumber() {
         return number;
     }
 
     /**
-     * Sets the sequence number for this FileData, if it is possible to do so. The number can be set as long as this
-     * FileData is not {@link #isReferenceToPersistedFile() a reference to a persisted file} which already has a
+     * Returns true if this FileMetadata represents metadata for a file that is has been persisted, as opposed to a
+     * temporary file resource.
+     */
+    @Override
+    public final boolean isReferenceToPersistedFile() {
+        return isReferenceToPersistedFile;
+    }
+
+    @Nullable
+    @Override
+    public final String getContentId() {
+        return contentId;
+    }
+
+    @Nullable
+    @Override
+    public final String getContentLocation() {
+        return contentLocation;
+    }
+
+    @Nullable
+    @Override
+    public final String getContentBase() {
+        return contentBase;
+    }
+
+    @Nullable
+    @Override
+    public FileResourceType getResourceType() {
+        return resourceType;
+    }
+
+    @Nonnull
+    @Override
+    public FileMetadata toReadOnly() {
+        return new ReadOnlyView();
+    }
+
+    /**
+     * Returns an error message if this FileMetadata represents a place-holder for a file that could not be received
+     * (e.g., when a temporary file would have been created for an upload, but the upload failed). This should generally
+     * correspond to {@link TempFileResource#getErrorMessage()}.
+     *
+     * @return an error message if this FileMetadata represents a place-holder for a file that could not be received
+     *     (e.g., could not be stored as a temporary file).
+     */
+    @Override
+    public final String getErrorMessage() {
+        return errorMessage;
+    }
+
+    @Nonnull
+    @Override
+    public final SimpleMutableFileMetadata mutableCopy() {
+        SimpleMutableFileMetadata copy = createCopy(this);
+        if (extendedProperties != null) {
+            copy.extendedProperties = new HashMap<>(extendedProperties);
+        }
+        return copy;
+    }
+
+    @Override
+    public final void copyTo(@Nullable MutableFileMetadata destination) {
+
+        if (destination == null) {
+            return;
+        }
+
+        destination.setFilename(getFilename());
+        destination.setDescription(getDescription());
+        destination.setContentType(getContentType());
+        destination.setURI(getURI());
+        destination.setReferenceToPersistedFile(isReferenceToPersistedFile());
+        destination.setNumber(getNumber());
+        destination.setContentId(getContentId());
+        destination.setContentLocation(getContentLocation());
+        destination.setContentBase(getContentBase());
+        destination.setErrorMessage(getErrorMessage());
+
+        if (destination instanceof SimpleMutableFileMetadata simpleDestination) {
+            if (extendedProperties == null) {
+                simpleDestination.extendedProperties = null;
+            }
+            else {
+                simpleDestination.extendedProperties = new HashMap<>(extendedProperties);
+            }
+        }
+
+    }
+
+    @Override
+    public final boolean isIdenticalTo(@Nullable FileMetadata other) {
+        if (other == null) {
+            return false;
+        }
+        if (Objects.equals(getFilename(), other.getFilename()) &&
+            Objects.equals(getURI(), other.getURI()) &&
+            Objects.equals(getDescription(), other.getDescription()) &&
+            Objects.equals(getContentType(), other.getContentType()) &&
+            (getNumber() == other.getNumber()) &&
+            (isReferenceToPersistedFile() == other.isReferenceToPersistedFile()) &&
+            Objects.equals(getContentId(), other.getContentId()) &&
+            Objects.equals(getContentLocation(), other.getContentLocation()) &&
+            Objects.equals(getContentBase(), other.getContentBase()) &&
+            Objects.equals(getErrorMessage(), other.getErrorMessage()) &&
+            hasSameExtendedProperties(other)) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Returns a display name for this object. This will use the display name last set via
+     * {@link #setDisplayName(String)}, defaulting to {@link #getFilename()}.
+     *
+     * @return a display name for this object.
+     */
+    @Nullable
+    public final String getDisplayName() {
+        return Objects.toString(displayName, getFilename());
+    }
+
+    @Override
+    public final void setFilename(@Nullable String fileName) {
+        this.fileName = fileName;
+    }
+
+    @Override
+    public final void setURI(@Nullable URI uri) {
+        this.uri = uri;
+    }
+
+    @Override
+    public final void setDescription(@Nullable String description) {
+        this.description = description;
+    }
+
+    @Override
+    public final void setContentType(@Nullable String contentType) {
+        this.contentType = contentType;
+    }
+
+    /**
+     * Sets the sequence number for this FileMetadata, if it is possible to do so. The number can be set as long as this
+     * FileMetadata is not {@link #isReferenceToPersistedFile() a reference to a persisted file} which already has a
      * non-zero number. (This prevents accidentally re-numbering a file that has a persistent numeric identifier, such
      * as an existing attachment to an existing entry.)
      */
@@ -929,33 +1000,14 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
         }
     }
 
-    /**
-     * Returns true if this FileData represents metadata for a file that is has been persisted, as opposed to a
-     * temporary file resource.
-     */
-    @Override
-    public final boolean isReferenceToPersistedFile() {
-        return isReferenceToPersistedFile;
-    }
-
     @Override
     public final void setReferenceToPersistedFile(boolean isReferenceToPersistedFile) {
         this.isReferenceToPersistedFile = isReferenceToPersistedFile;
     }
 
     @Override
-    public final String getContentId() {
-        return contentId;
-    }
-
-    @Override
     public final void setContentId(@Nullable String contentId) {
         this.contentId = contentId;
-    }
-
-    @Override
-    public final String getContentLocation() {
-        return contentLocation;
     }
 
     @Override
@@ -974,83 +1026,13 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
     }
 
     @Override
-    public final String getContentBase() {
-        return contentBase;
-    }
-
-    @Override
-    public FileResourceType getResourceType() {
-        return resourceType;
-    }
-
-    @Nonnull
-    @Override
-    public FileMetadata toReadOnly() {
-        return new ReadOnlyView();
-    }
-
-    @Override
     public final void saveInstance(GetPutProperty namespace) {
         namespace.putAllProperties(getLoadSaveProperties());
     }
 
-    @Nonnull
     @Override
-    public final SimpleMutableFileMetadata mutableCopy() {
-        SimpleMutableFileMetadata copy = createCopy(this);
-        if (extendedProperties != null) {
-            copy.extendedProperties = new HashMap<>(extendedProperties);
-        }
-        return copy;
-    }
-
-    private final GetPutProperty getBaseProperties() {
-        return new BaseGetPutProperty();
-    }
-
-    public final GetPutProperty asGetPutProperty(FileResource fileResource) {
-        return getExtendedProperties(fileResource).withDefaults(getBaseProperties());
-    }
-
-    private final GetPutProperty getExtendedProperties(FileResource fileResource) {
-        return new ExtendedGetPutProperty(Suppliers.ofInstance(fileResource));
-    }
-
-    /**
-     * Returns true if this FileData represents a place-holder for a file that could not be received or stored (e.g.,
-     * when a temporary file would have been created for an upload, but the upload failed). This should generally
-     * correspond to {@link TempFileResource#hadError()}.
-     *
-     * @return true if this FileData represents a place-holder for a file that could not be received; false otherwise.
-     */
-    public final boolean hasError() {
-        if (errorMessage == null) {
-            return false;
-        }
-        return true;
-    }
-
-    /**
-     * Returns an error message if this FileData represents a place-holder for a file that could not be received (e.g.,
-     * when a temporary file would have been created for an upload, but the upload failed). This should generally
-     * correspond to {@link TempFileResource#getErrorMessage()}.
-     *
-     * @return an error message if this FileData represents a place-holder for a file that could not be received (e.g.,
-     *     could not be stored as a temporary file).
-     */
-    public final String getErrorMessage() {
-        return errorMessage;
-    }
-
-    public final void setErrorMessage(String error) {
-        this.errorMessage = error;
-    }
-
-    private final HashMap<String,String> getExtendedProperties() {
-        if (extendedProperties == null) {
-            extendedProperties = new HashMap<>();
-        }
-        return extendedProperties;
+    public final void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
     }
 
     @Override
@@ -1076,6 +1058,39 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
         if (StringUtils.isBlank(getContentBase())) {
             setContentBase(metadata.getContentBase());
         }
+    }
+
+    /**
+     * Sets an optional custom display name for this object.
+     *
+     * @param displayName
+     *     the custom display name for this object. Pass null to clear the current custom display name.
+     */
+    public final void setDisplayName(@Nullable String displayName) {
+        this.displayName = displayName;
+    }
+
+    @VisibleForTesting
+    final GetPutProperty asGetPutProperty(FileResource fileResource) {
+        return getExtendedProperties(fileResource).withDefaults(getBaseProperties());
+    }
+
+    @VisibleForTesting
+    final GetPutProperty getBaseProperties() {
+        return new BaseGetPutProperty();
+    }
+
+    @VisibleForTesting
+    final GetPutProperty getExtendedProperties(FileResource fileResource) {
+        return new ExtendedGetPutProperty(Suppliers.ofInstance(fileResource));
+    }
+
+    @VisibleForTesting
+    final HashMap<String,String> extendedProperties() {
+        if (extendedProperties == null) {
+            extendedProperties = new HashMap<>();
+        }
+        return extendedProperties;
     }
 
     private final boolean checkCanSetNumber(int number) {
@@ -1109,6 +1124,17 @@ public class SimpleMutableFileMetadata implements MutableFileMetadata, ComplexPr
 
     private final GetPutProperty getLoadSaveProperties() {
         return new LoadSaveProperties();
+    }
+
+    private final boolean hasSameExtendedProperties(@Nonnull FileMetadata other) {
+        if (other instanceof SimpleMutableFileMetadata otherSimple &&
+            Objects.equals(extendedProperties, otherSimple.extendedProperties)) {
+            return true;
+        }
+        if (extendedProperties == null) {
+            return true;
+        }
+        return false;
     }
 
 }
